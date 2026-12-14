@@ -346,7 +346,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     contrato = cargar_contrato()
-    captura_utc = dt.datetime.now(dt.timezone.utc)
+    captura_utc = dt.datetime.now(dt.UTC)
     tmpdir = None
     try:
         if args.local:
