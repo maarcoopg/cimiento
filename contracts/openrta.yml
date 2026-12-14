@@ -1,0 +1,142 @@
+# Contrato de datos de OpenRTA (Registro de Turismo de Andalucía), v1.
+# Fuente perfilada en F0 el 2026-12-14. Ver docs/diccionario.md.
+# Regla: LISTA BLANCA. Solo las columnas de `columns` (bronce) y `geo_columns`
+# (bronce-geo, privado) salen de la ingesta; todo lo demás se descarta.
+
+contract: openrta
+version: 1
+
+source:
+  # Se usa la variante JSON y no la CSV: el CSV oficial cambia de esquema a mitad
+  # de fichero sin repetir cabecera (72 -> 92 columnas) y tiene «|» sin escapar
+  # dentro de textos libres. El JSON es una lista de objetos con claves por registro.
+  url: https://datos.juntadeandalucia.es/api/v0/openrta/all?format=json
+  redirect_host: www.juntadeandalucia.es
+  format: json_array
+  encoding: utf-8
+  approx_size_mb: 333
+  headers_used: [Last-Modified, ETag, Content-Length]
+  alternative_csv: https://datos.juntadeandalucia.es/api/v0/openrta/all?format=csv
+
+keys:
+  primary: [registration_code]   # único en F0 (179.273 de 179.273); estabilidad en el tiempo: test continuo (PLAN §2.1)
+  secondary: [id]                # id interno numérico, también único en F0; se guarda para contrastar identidad
+
+filter:
+  # Bronce = provincia de Sevilla. province_id es un id interno del registro, NO el código INE (Sevilla = 11, no 41).
+  province_id: 11
+  provinces: SEVILLA
+  analysis_municipality_id: 6372   # SEVILLA capital
+
+expected:
+  srid: "25830"
+  coord_decimal_separator: "."    # en JSON; en el CSV es «,»
+
+# Columnas del bronce (Parquet). type = tipo en bronce; source_type = tipo JSON observado.
+# nullable = se admiten nulos (observados en F0 en toda Andalucía).
+columns:
+  id:                   {type: BIGINT,  source_type: int, nullable: false, pii: potencial}
+  registration_code:    {type: VARCHAR, source_type: str, nullable: false, pii: potencial, pattern: '^[A-Za-z.]+[/.-]'}
+  registration_date:    {type: DATE,    source_type: str, nullable: false, format: '%Y%m%d', note: 'todas parsean, pero hay fechas inverosímiles (año 0001, año 2411): se guardan tal cual y la calidad las cuenta (fuera de 1950..fecha de captura)'}
+  activity_start_date:  {type: DATE,    source_type: str, nullable: true,  format: '%Y%m%d'}
+  object_type_id:       {type: BIGINT,  source_type: int, nullable: false}
+  objects_type_id:      {type: VARCHAR, source_type: str, nullable: false, note: 'pese al nombre es la ETIQUETA del tipo (p. ej. Vivienda de uso turístico)'}
+  group_id:             {type: BIGINT,  source_type: int, nullable: true}
+  group:                {type: VARCHAR, source_type: str, nullable: true}
+  category_id:          {type: BIGINT,  source_type: int, nullable: true}
+  categories:           {type: VARCHAR, source_type: str, nullable: true}
+  modality_id:          {type: BIGINT,  source_type: int, nullable: true}
+  modalities:           {type: VARCHAR, source_type: str, nullable: true}
+  rental_type_ind:      {type: VARCHAR, source_type: str, nullable: true, accepted_values: [C, H]}
+  shared_ind:           {type: VARCHAR, source_type: str, nullable: true, accepted_values: [S, N]}
+  private_use_ind:      {type: VARCHAR, source_type: str, nullable: true, accepted_values: [S, N]}
+  ind_pub_open_rta:     {type: VARCHAR, source_type: str, nullable: false, accepted_values: [S, N]}
+  province_id:          {type: BIGINT,  source_type: int, nullable: true}
+  provinces:            {type: VARCHAR, source_type: str, nullable: true}
+  municipality_id:      {type: BIGINT,  source_type: int, nullable: true}
+  municipalities:       {type: VARCHAR, source_type: str, nullable: true}
+  core_id:              {type: BIGINT,  source_type: int, nullable: true}
+  postal_code:          {type: VARCHAR, source_type: str, nullable: true}
+  tot_gen_places:       {type: BIGINT,  source_type: int, nullable: true}
+  tot_gen_ua:           {type: BIGINT,  source_type: int, nullable: true}
+  father_id:            {type: BIGINT,  source_type: int, nullable: true}
+  srid:                 {type: VARCHAR, source_type: str, nullable: true}
+
+# Bronce-geo (privado, retención 90 días). Clave + coordenadas.
+geo_columns:
+  registration_code:    {type: VARCHAR, source_type: str, nullable: false, pii: potencial}
+  id:                   {type: BIGINT,  source_type: int, nullable: false, pii: potencial}
+  coord_x:              {type: DOUBLE,  source_type: str, nullable: true, pii: potencial}
+  coord_y:              {type: DOUBLE,  source_type: str, nullable: true, pii: potencial}
+  srid:                 {type: VARCHAR, source_type: str, nullable: true}
+
+# Columnas conocidas que se DESCARTAN en la ingesta. Si desaparece una de `columns`
+# o `geo_columns`: fallo duro. Si aparece una que no está en ninguna lista: aviso.
+excluded:
+  personal:            # datos personales o de contacto (o que pueden serlo)
+    - holder
+    - email
+    - phone
+    - mobile
+    - url
+    - establishment_address
+    - catastral_ref
+    - name
+    - description
+    - road_code
+    - road_name
+    - road_type_id
+    - numbering_type
+    - km
+    - km_num
+    - block
+    - portal
+    - staircase
+    - floor
+    - door
+    - domicile_complement
+    - locality
+  personal_optional:   # solo existen en registros de Guía de turismo (persona física): contacto en claro
+    - guide_block
+    - guide_domicile_complement
+    - guide_door
+    - guide_email
+    - guide_fax
+    - guide_floor
+    - guide_ind_consent_broadcast
+    - guide_km_num
+    - guide_locality
+    - guide_mobile
+    - guide_municipality
+    - guide_numbering_type
+    - guide_phone
+    - guide_portal
+    - guide_postal_code
+    - guide_province
+    - guide_rating_num
+    - guide_road_name
+    - guide_road_type
+    - guide_staircase
+  not_needed:          # sin interés para el análisis (minimización)
+    - active_tourism_activities
+    - fixed_mobile_ind
+    - ind_office_tour_integrated_network
+    - languages
+    - maximum_capacity_camp
+    - np_camping_plots
+    - np_fixed_installations
+    - num_camping_plots
+    - num_fixed_installations
+    - online_ind
+    - rating_num
+    - rtadseg_presentation_date
+    - rtadseg_verif_result
+    - rtadseg_verification_date
+    - spec_list
+    - specialties
+    - state_present_rtadseg
+    - state_verif_rtadseg
+    - surface_fixed_installations
+    - total_camp_sites
+    - tourism_office_ownership
+    - zonal_specific_ind
