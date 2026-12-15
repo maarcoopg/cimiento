@@ -59,3 +59,12 @@ def test_cli_perfilar_local(fuente_sintetica, tmp_path):
     salida = tmp_path / "perfil.json"
     assert main(["perfilar", "--local", str(fuente_sintetica), "--informe", str(salida)]) == 0
     assert json.loads(salida.read_text(encoding="utf-8"))["perfil"]["filas"] == 203
+
+
+def test_dbt_y_python_normalizan_igual_el_codigo():
+    """La macro de dbt es literalmente la expresión de Python: no pueden divergir sin que esto falle."""
+    from cimiento import contrato as contrato_mod
+
+    macros = (contrato_mod.raiz() / "dbt" / "macros" / "cimiento.sql").read_text(encoding="utf-8")
+    cuerpo = macros.split("macro codigo_normalizado(columna) -%}")[1].split("{%- endmacro")[0].strip()
+    assert cuerpo.replace("{{ columna }}", "registration_code") == contrato_mod.expresion_codigo()

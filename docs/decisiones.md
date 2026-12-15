@@ -41,7 +41,7 @@ Aplicado en la rama `f2-arreglos-codex`:
 - Push atómico de `main` y `geo` con `--force-with-lease` sobre el SHA remoto observado; reparación de `geo` si le falta la última captura válida y la fuente es la misma.
 - Una fuente que repite una cuarentena sigue en cuarentena; liberación explícita con `liberar-cuarentena`, que deja rastro.
 - Mediana de cobertura sobre una observación efectiva por fecha (últimas 7 fechas); la deduplicación incluye la versión de procesamiento.
-- Coordenadas con conversión, finitud y rango validados; más del 15 % de nulas manda a cuarentena.
+- Coordenadas con conversión, finitud y rango validados; más del 15 % de nulas manda a cuarentena (ampliado en D7 a todas las no usables).
 
 **No aplicado: seudonimizar `registration_code`.** Decisión razonada:
 
@@ -72,3 +72,12 @@ Aplicado en la rama `f2-arreglos-codex`:
 - **Privacidad:** los tests de dbt solo informan de recuentos. No se usan claves primarias en la base, porque el error de DuckDB escribe el valor duplicado en el registro. `dbt show` y `--store-failures` sí mostrarían o guardarían filas: no se usan en CI ni en producción.
 - **Dependencias:** dbt Core 1.12 y dbt-duckdb en el extra `modelado`, dentro de `requirements/dev.lock`. `captura.lock` no cambia. Sin paquetes de dbt externos ni telemetría.
 - **Pendiente:** la frescura de la fuente (36 h, PLAN §3.3) se mide en F7 con la vigilancia; en CI los datos sintéticos tienen fechas fijas.
+
+## D7. Arreglos de las pruebas adversariales de F3 (15/12/2026)
+
+Las pruebas con fuentes malas (`tests/adversarial/`) encontraron cuatro fallos. Corregidos en la versión 0.2.0 del paquete; al cambiar `version_proceso`, la fuente vigente se vuelve a evaluar con las reglas nuevas aunque su sha256 no cambie.
+
+- **Redirecciones:** la descarga seguía cualquier redirección y solo descartaba la URL del manifiesto. Ahora cada dirección se comprueba **antes** de conectar: https, sin credenciales, puerto 443 y host exacto de `fuente.hosts_permitidos` (`config/captura.yml`), con un máximo de 5 saltos. Si no cumple, la ejecución termina en error (`E_REDIRECCION`), sin reintentos, sin captura y sin copiar la dirección al registro. Vale también para las consultas de control: que no respondan sigue siendo un aviso, pero que redirijan fuera impide la captura. Si la Junta cambia de host, la captura fallará hasta añadirlo a la lista (y a `redirect_host` del contrato) a propósito.
+- **Coordenadas no usables:** el umbral del 15 % solo contaba las nulas. Ahora cuenta cada fila con coordenada nula, no convertible, no finita, fuera del rango de Andalucía o sin el SRID del contrato, una sola vez. Referencia del 14/12/2026: 764 nulas y 24 fuera de rango de 13.701 (5,8 %).
+- **SRID nulo:** se sigue admitiendo en el contrato, porque las 764 filas sin SRID son exactamente las 764 sin coordenadas. Una coordenada presente sin SRID es no usable y cuenta para ese umbral.
+- **Normalización del código:** una sola expresión (`contrato.expresion_codigo`: mayúsculas, sin espacios, controles ni caracteres invisibles; vacío pasa a nulo) para el Parquet, geo, los duplicados y `stg_openrta`. Una prueba comprueba que la macro de dbt es la misma. Ninguno de los 13.701 códigos del 14/12/2026 cambia. El bronce deja así de guardar el código literal de la fuente si esta introduce minúsculas o invisibles.

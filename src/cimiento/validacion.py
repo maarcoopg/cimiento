@@ -67,10 +67,11 @@ def validar_contrato(
 
     if "registration_code" in en_bronce:
         dup = con.execute(
-            "select count(*) from (select upper(trim(registration_code)) k from bronce group by k having count(*) > 1)"
+            f"select count(*) from (select {contrato_mod.expresion_codigo()} k from bronce "
+            "group by k having k is not null and count(*) > 1)"
         ).fetchone()[0]
         if dup:
-            errores.append(f"contrato: {dup} registration_code duplicados (normalizado con upper)")
+            errores.append(f"contrato: {dup} registration_code duplicados (tras normalizar)")
     if "id" in en_bronce:
         dup_id = con.execute("select count(*) - count(distinct id) from bronce").fetchone()[0]
         if dup_id:

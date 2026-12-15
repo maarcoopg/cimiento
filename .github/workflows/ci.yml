@@ -42,8 +42,8 @@ jobs:
           curl -sSfL "${BASE}/gitleaks_${VERSION}_checksums.txt" | grep " ${FICHERO}\$" | sha256sum -c -
           tar -xzf "${FICHERO}" gitleaks
           ./gitleaks git --redact --no-banner .
-      - name: Pruebas (datos sintéticos, sin red)
-        run: python -m pytest -p no:cacheprovider
+      - name: Pruebas, adversariales incluidas (datos sintéticos, sin red, en paralelo)
+        run: python -m pytest -p no:cacheprovider -n auto
       - name: dbt build (repo de datos sintético)
         env:
           CIMIENTO_DATOS: ${{ runner.temp }}/datos

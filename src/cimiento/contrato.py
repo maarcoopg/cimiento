@@ -15,6 +15,11 @@ TIPOS_FUENTE = {
     "str": {"VARCHAR"},
 }
 
+COL_CODIGO = "registration_code"
+# Espacios de cualquier tipo, controles (tabulador, saltos) e invisibles de formato (ancho cero, BOM).
+# La macro `codigo_normalizado` de dbt usa esta misma expresión (hay una prueba que lo comprueba).
+RE_INVISIBLES = r"[\p{Z}\p{Cc}\p{Cf}]+"
+
 
 def ruta_contrato() -> Path:
     return raiz() / "contracts" / "openrta.yml"
@@ -56,9 +61,19 @@ def comprobar_columnas(presentes: dict[str, str], contrato: dict) -> dict:
     }
 
 
+def expresion_codigo(c: str = COL_CODIGO) -> str:
+    """Única normalización del código de registro: mayúsculas, sin espacios ni invisibles; vacío -> nulo.
+
+    La usan el Parquet, geo, la detección de duplicados y dbt, para que todos vean la misma identidad.
+    """
+    return f"nullif(upper(regexp_replace(cast(\"{c}\" as varchar), '{RE_INVISIBLES}', '', 'g')), '')"
+
+
 def expresion_columna(c: str, spec: dict) -> str:
     """Expresión SQL que convierte la columna de origen al tipo del bronce (nulo si no convierte)."""
     t = spec["type"]
+    if c == COL_CODIGO:
+        return expresion_codigo(c)
     if t == "DATE":
         return f"try_strptime(cast(\"{c}\" as varchar), '{spec['format']}')::date"
     if t == "DOUBLE":

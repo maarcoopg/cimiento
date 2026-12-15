@@ -2,8 +2,9 @@
 
 Flujo (PLAN §3.1-3.2):
 1. Aparta promociones interrumpidas (revisiones sin manifiesto).
-2. Descarga el JSON completo a un temporal fuera del repo (se borra al terminar) y sanea
-   sus metadatos (ETag, URL, fechas); lo que no tiene el formato esperado se descarta con aviso.
+2. Descarga el JSON completo a un temporal fuera del repo (se borra al terminar), solo desde los
+   hosts permitidos (cada redirección se comprueba antes de seguirla), y sanea sus metadatos
+   (ETag, URL, fechas); lo que no tiene el formato esperado se descarta con aviso.
 3. Si sha256 + versión de procesamiento coinciden con la última captura válida: «sin_cambios».
    Si coinciden con una cuarentena posterior: sigue siendo «cuarentena» (salida 3), sin rev nueva.
 4. Filtra la provincia, aplica la lista blanca y separa coordenadas (bronce-geo) validadas.
@@ -78,8 +79,8 @@ def _versiones(contrato: dict) -> dict:
     }
 
 
-def _consultas_reales() -> dict:
-    return {"fecha_fuente": fuente.fecha_fuente(), "recuento_api": fuente.recuento_fuente()}
+def _consultas_reales(politica: fuente.Politica) -> dict:
+    return {"fecha_fuente": fuente.fecha_fuente(politica), "recuento_api": fuente.recuento_fuente(politica)}
 
 
 def _ruta_sql(ruta: Path) -> str:
@@ -161,7 +162,11 @@ def sanear_metadatos(meta: dict, extra: dict, contrato: dict) -> tuple[dict, lis
 
 
 def construir_geo(con: duckdb.DuckDBPyConnection, contrato: dict, config_geo: dict) -> dict:
-    """Crea `bronce_geo` desde `src_prov` validando conversión, finitud y rango de coordenadas."""
+    """Crea `bronce_geo` desde `src_prov` y cuenta las coordenadas no usables.
+
+    No es usable la coordenada nula, no convertible, no finita, fuera de rango o sin el SRID esperado.
+    Si superan `max_no_usables_pct`, la captura va a cuarentena; por debajo solo se avisa.
+    """
     cols = contrato["geo_columns"]
     partes = []
     for c, spec in cols.items():
@@ -183,11 +188,17 @@ def construir_geo(con: duckdb.DuckDBPyConnection, contrato: dict, config_geo: di
                 from src_prov"""
         ).fetchone()
     (x0, x1), (y0, y1) = config_geo.get("rango_x", [0, 650000]), config_geo.get("rango_y", [3980000, 4320000])
-    total, nulas, fuera = con.execute(
-        f"""select count(*), count(*) filter (where coord_x is null or coord_y is null),
-                   count(*) filter (where coord_x is not null and coord_y is not null
-                                    and not (coord_x between {x0} and {x1} and coord_y between {y0} and {y1}))
-            from bronce_geo"""
+    srid = contrato["expected"]["srid"]
+    total, nulas, fuera, sin_srid, no_usables = con.execute(
+        f"""with marcas as (
+                select coord_x is null or coord_y is null as nula,
+                       not (coord_x between {x0} and {x1} and coord_y between {y0} and {y1}) as fuera,
+                       srid is distinct from '{srid}' as sin_srid
+                from bronce_geo)
+            select count(*), count(*) filter (where nula), count(*) filter (where not nula and fuera),
+                   count(*) filter (where not nula and sin_srid),
+                   count(*) filter (where nula or fuera or sin_srid)
+            from marcas"""
     ).fetchone()
     avisos, errores_ = [], []
     for c, (no_conv, no_fin) in conv.items():
@@ -197,13 +208,23 @@ def construir_geo(con: duckdb.DuckDBPyConnection, contrato: dict, config_geo: di
             avisos.append(f"geo: {no_fin} valores de {c} no finitos (quedan nulos)")
     if fuera:
         avisos.append(f"geo: {fuera} coordenadas fuera del rango aproximado de Andalucía")
-    pct = nulas / total if total else 0.0
-    if pct > config_geo.get("max_nulas_pct", 0.15):
-        errores_.append(f"geo: {pct:.1%} de filas sin coordenadas válidas (máximo {config_geo['max_nulas_pct']:.0%})")
+    if sin_srid:
+        avisos.append(f"geo: {sin_srid} coordenadas sin el sistema de referencia {srid}")
+    pct = no_usables / total if total else 0.0
+    maximo = config_geo.get("max_no_usables_pct", 0.15)
+    if pct > maximo:
+        errores_.append(f"geo: {pct:.1%} de filas sin coordenadas usables (máximo {maximo:.0%})")
     return {
         "avisos": avisos,
         "errores": errores_,
-        "detalle": {"filas": total, "nulas": nulas, "fuera_rango": fuera, "nulas_pct": round(pct, 4)},
+        "detalle": {
+            "filas": total,
+            "nulas": nulas,
+            "fuera_rango": fuera,
+            "sin_srid": sin_srid,
+            "no_usables": no_usables,
+            "no_usables_pct": round(pct, 4),
+        },
     }
 
 
@@ -283,7 +304,10 @@ def _capturar(alm, registro, ctx, contrato, config, descargador, consultas, inic
     if descargador is not None:
         meta = descargador(contrato["source"]["url"], crudo)
     else:
-        meta = fuente.descargar(contrato["source"]["url"], crudo, desc.get("reintentos", 3), desc.get("espera_s", 20))
+        politica = fuente.Politica.desde_config(config)
+        meta = fuente.descargar(
+            contrato["source"]["url"], crudo, politica, desc.get("reintentos", 3), desc.get("espera_s", 20)
+        )
     meta_s, avisos_meta = sanear_metadatos(meta, {}, contrato)
     registro["fuente"] = {k: meta_s[k] for k in ("sha256", "bytes", "last_modified", "etag", "intentos")}
     registro["avisos"] += avisos_meta
@@ -324,7 +348,7 @@ def _capturar(alm, registro, ctx, contrato, config, descargador, consultas, inic
         _cerrar_geo(alm, registro, cfg_geo, hoy, anadir_geo, geo_falta, es_git)
         return
 
-    extra = (consultas or _consultas_reales)()
+    extra = consultas() if consultas is not None else _consultas_reales(fuente.Politica.desde_config(config))
     meta_s, avisos_meta = sanear_metadatos(meta, extra, contrato)
     registro["avisos"] += [a for a in avisos_meta if a not in registro["avisos"]]
     registro["fecha_fuente"] = meta_s["fecha_fuente"]
@@ -438,7 +462,7 @@ def _cargar_provincia(con, crudo: Path, contrato: dict) -> tuple[dict[str, str],
         raise ErrorCaptura("E_CONTRATO", "la fuente no trae province_id: no se puede filtrar la provincia")
     prov = int(contrato["filter"]["province_id"])
     filas = con.execute("select count(*) from src").fetchone()[0]
-    orden = "upper(registration_code), id" if {"registration_code", "id"} <= set(presentes) else "1"
+    orden = f"{contrato_mod.expresion_codigo()}, id" if {"registration_code", "id"} <= set(presentes) else "1"
     con.execute(f"create table src_prov as select * from src where province_id = {prov} order by {orden}")
     con.execute("drop table src")  # libera memoria
     return presentes, filas

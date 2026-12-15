@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cimiento"
-version = "0.1.0"
+version = "0.2.0"
 description = "Captura diaria con detección de cambios del Registro de Turismo de Andalucía (OpenRTA), provincia de Sevilla."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -19,6 +19,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest==9.2.0",
+    "pytest-xdist==3.8.0",
     "ruff==0.17.7",
     "pre-commit==4.7.0",
 ]

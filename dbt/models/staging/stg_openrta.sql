@@ -9,7 +9,7 @@
 with filas as (
     select
         {{ ruta_revision('filename') }} as captura,
-        upper(registration_code) as codigo,
+        {{ codigo_normalizado('registration_code') }} as codigo,
         id as id_fuente,
         registration_date as fecha_inscripcion,
         province_id as provincia_id,
