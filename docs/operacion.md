@@ -10,11 +10,11 @@ Guía para quien mantiene la tubería. El porqué de cada decisión está en `do
 | `cimiento-datos` (privado) | `captura-diaria`, trabajo `modelar` | después | `dbt build`, edición del oro si toca, `estado.json` y publicación |
 | `cimiento` (público) | `vigilancia` | cada 6 h | Lee `estado.json` publicado; abre o cierra el issue `pipeline-fallo` |
 
-Lo publicado está en `maarcoopg/cimiento-publico`: `estado.json` (diario) y `oro/{ciudad,barrios,meta}.json` (mensual). Ningún otro fichero: uno de más detiene la publicación, también un README.
+Lo publicado está en `maarcoopg/cimiento-publico`: `estado.json` (diario) y `oro/{ciudad,barrios,meta}.json` (mensual). Además admite `README.md` y `LICENSE`, que se mantienen a mano y la tubería no toca. Cualquier otro fichero detiene la publicación.
 
 Registros, en `ops/` del repo privado: `pipeline_runs.jsonl` (ejecuciones), `calidad.jsonl` (un resumen por `dbt build`, con los nombres de los tests que fallan) y `ediciones.jsonl` (ediciones del oro).
 
-Las órdenes de esta guía se lanzan desde el repo de código, en el commit de `codigo.ref` y con el entorno instalado (`README.md`), sobre un clon **actualizado** del repo de datos. Conviene no hacerlo mientras el workflow está en marcha: el push de uno de los dos se rechazaría.
+Las órdenes de esta guía se lanzan desde el repo de código, en el commit de `codigo.ref` y con el entorno instalado (`README.md`), sobre un clon **actualizado** del repo de datos. Si el workflow está en marcha no pasa nada grave: al subir, combina su cambio con el `main` que encuentre. Solo si ambos tocan lo mismo acaba en una rama de rescate (ver abajo).
 
 ## Revisión semanal (2 minutos)
 
@@ -30,7 +30,8 @@ El aviso llega por el correo de GitHub (trabajo en rojo en `cimiento-datos`) o p
 | `capturar` en rojo, `E_DESCARGA` o tiempo agotado | La fuente | Suele ser pasajero: *Run workflow* pasadas unas horas. Un día perdido queda como desconocido; no se rellena |
 | `E_REDIRECCION` | La Junta puede haber cambiado de servidor | Comprobar el destino y añadirlo a `fuente.hosts_permitidos` (D7) |
 | Salida 3 | Cuarentena | Ver abajo |
-| `E_INTERRUMPIDA` | La captura murió sin registro | Ver el registro del trabajo; relanzar |
+| `E_SIN_REGISTRO` | La ejecución no dejó registro en `main`: falló la instalación o la rama `geo`, se agotó el tiempo o hubo rescate | Ver el registro del trabajo; relanzar |
+| «los datos están en la rama rescate/...» | `main` cambió durante la ejecución y chocaban | Ver «Rama de rescate» |
 | `modelar` en rojo en «dbt build» | `con_fallo` en la última línea de `ops/calidad.jsonl` | La captura **ya está guardada**. Corregir el modelo, actualizar `codigo.ref` y relanzar |
 | En rojo en «Edición», `E_DEDUCCION` | Un valor suprimido se podría despejar | No se publica y sigue la edición anterior. Revisar la regla de D9; no saltarse la comprobación |
 | En rojo en «Preparar», `E_LISTA_BLANCA` | Un fichero ajeno en `cimiento-publico` | Borrarlo de ese repo |
@@ -53,6 +54,20 @@ git -C ../cimiento-datos push --atomic --force-with-lease=geo origin main geo
 ```
 
 Antes hay que traer la rama de coordenadas (`git -C ../cimiento-datos fetch origin +geo:geo`). Si el cambio no es real, no se hace nada: el día queda como desconocido.
+
+## Rama de rescate
+
+Al subir, si `main` ha avanzado, la ejecución rehace su cambio encima (añade ficheros y líneas de `ops/`) y lo reintenta. Si tendría que pisar algo, por ejemplo dos capturas con la misma fecha y `rev`, deja `main` y `geo` como estaban, sube su commit a `rescate/<captura o modelado>-<ejecución>` y termina en rojo.
+
+```bash
+git -C ../cimiento-datos fetch origin
+git -C ../cimiento-datos diff --stat origin/main...origin/rescate/captura-NNN-N
+```
+
+- **Captura:** si ese día ya tiene otra captura válida en `main`, la rescatada sobra. Si no, lo más sencillo es relanzar el workflow el mismo día. Si ya no es posible, copiar sus directorios con un `rev` libre (corrigiendo `revision` en el manifiesto) y añadir su línea de `ops/pipeline_runs.jsonl` con esa ruta.
+- **Modelado:** no hay nada que recuperar: se regenera relanzando. La edición no llegó a publicarse.
+
+La rama **no lleva coordenadas**, que solo viven en `geo`. Las de esa captura se pierden, aunque su barrio, si se asignó, sí va en la rama. Al terminar, borrarla: `git push origin --delete rescate/...`.
 
 ## Corregir un día: sustituir una revisión
 
@@ -92,7 +107,7 @@ Es una clave de despliegue SSH con escritura en `cimiento-publico` y en nada má
 
 ### Alta, paso a paso
 
-1. Crear el repo **vacío** (sin README, licencia ni `.gitignore`):
+1. Crear el repo y, si se quiere, subir `publico-plantilla/README.md` como `README.md`. Sin `.gitignore` ni nada más:
 
    ```bash
    gh repo create maarcoopg/cimiento-publico --public --description "Estado y agregados publicados por Cimiento"
@@ -118,7 +133,7 @@ Es una clave de despliegue SSH con escritura en `cimiento-publico` y en nada má
    ```
 
 5. Borrar las dos: `rm -rf "$d"`. No hace falta copia; si se pierde, se crea otra.
-6. Lanzar `captura-diaria` y comprobar que `cimiento-publico` tiene los cuatro ficheros.
+6. Lanzar `captura-diaria` y comprobar que `cimiento-publico` tiene `estado.json` y los tres ficheros de `oro/`.
 7. Lanzar `vigilancia` en `cimiento` y, si va bien, declararla activa para que también avise si el repo público desaparece:
 
    ```bash

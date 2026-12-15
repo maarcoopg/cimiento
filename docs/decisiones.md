@@ -155,7 +155,9 @@ Las pruebas con fuentes malas (`tests/adversarial/`) encontraron cuatro fallos. 
 ## D10. Producción: publicación, cadencia y vigilancia (F7, 15/12/2026)
 
 - **Dos trabajos en el repo privado.** `capturar` termina subiendo la captura; `modelar` empieza después, en otra máquina y con sus propias dependencias (`requirements/modelado.lock`). Un fallo de dbt no puede perder una captura. Del modelado solo se guarda una línea en `ops/calidad.jsonl`: la base es privada y se borra.
-- **Tres repos.** Lo publicable va a `cimiento-publico`, que solo contiene `estado.json` y los tres JSON del oro. El repo privado escribe en él con una clave de despliegue limitada a ese repo. Se descartó un token personal: alcanza más repos y caduca.
+- **Subida sin pérdidas** (`cimiento.subida`): los trabajos parten del `main` actual, no del commit del evento. Si el push se rechaza, se rehace el mismo cambio sobre el `main` y la `geo` que haya, hasta 4 intentos. Solo sabe añadir ficheros y líneas de `ops/`; si tuviera que pisar algo, el commit va a una rama `rescate/...` del repo privado, sin coordenadas. A `geo` solo se añade lo que la ejecución aportó: lo que alguien haya borrado no vuelve.
+- **Toda ejecución deja rastro:** cada registro lleva `ejecucion` (`<run_id>-<run_attempt>`). El segundo trabajo comprueba, antes de instalar nada, que la de la captura esté en `main`; si no, anota un error. No cubre un fallo al descargar los propios repos: de eso avisa la vigilancia.
+- **Tres repos.** Lo publicable va a `cimiento-publico`, que solo contiene `estado.json`, los tres JSON del oro y, mantenidos a mano, `README.md` y `LICENSE`. El repo privado escribe en él con una clave de despliegue limitada a ese repo. Se descartó un token personal: alcanza más repos y caduca.
   - Un paso prepara y comprueba el commit (lista blanca de ficheros, esquemas, privacidad, deducción y que el oro sea el de la edición declarada) sin tener la clave. El siguiente tiene la clave y solo hace `git push`, con la huella de host de GitHub fijada.
   - Sin clave, el resto funciona y queda un aviso.
 - **`estado.json`** (`contracts/estado/v1/`): se genera a diario, también si la captura o el modelado fallan. No lleva recuentos de alojamientos ni motivos: un total diario mostraría movimientos de una sola vivienda. `calidad` cuenta tests, no filas.
@@ -172,7 +174,7 @@ Las pruebas con fuentes malas (`tests/adversarial/`) encontraron cuatro fallos. 
 
 ### Vigilancia
 
-- Un workflow del repo público de código lee `estado.json` cada 6 h. Si el último éxito supera 36 h, o el fichero falta, está corrupto o lleva una fecha futura, abre un issue `pipeline-fallo`. No abre otro mientras siga abierto, y lo cierra al recuperarse. Sustituye a la función de Netlify del plan: no necesita ningún secreto, solo el `GITHUB_TOKEN` con `issues: write`.
+- Un workflow del repo público de código lee `estado.json` cada 6 h. Si el último éxito supera 36 h, o el fichero falta, no cumple su esquema entero o lleva fechas imposibles o futuras (margen de reloj: 10 min), abre un issue `pipeline-fallo`. No abre otro mientras siga abierto, y lo cierra al recuperarse. Solo cuentan los issues con su marca y escritos por `github-actions[bot]`. Sustituye a la función de Netlify del plan: no necesita ningún secreto, solo el `GITHUB_TOKEN` con `issues: write`.
 - Está fuera de la tubería para avisar aunque esta no llegue a arrancar. El issue solo lleva textos propios y fechas validadas, nunca contenido del fichero.
 - Mientras `cimiento-publico` no exista, no hace nada. Con la variable `VIGILANCIA_ACTIVA` a `true`, que no exista también es un fallo.
 - **Límite:** GitHub desactiva los cron de un repo público tras 60 días sin actividad, y nadie vigila al vigilante. Se mitiga con una revisión semanal (`docs/operacion.md`).

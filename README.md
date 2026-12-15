@@ -2,7 +2,7 @@
 
 Tubería de datos abiertos sobre las viviendas y alojamientos turísticos de la provincia de Sevilla. Toma cada día una foto completa del Registro de Turismo de Andalucía (OpenRTA), la valida contra un contrato de datos y la archiva de forma inmutable para construir, con el tiempo, una historia observada de altas, cambios y bajas inferidas.
 
-**Estado: en construcción (fase F7, producción).** Todavía no hay web. Lo que existe hoy:
+**Estado: en construcción (fase F7, producción).** La web está en el repositorio, sin desplegar. Lo que existe hoy:
 
 - `contracts/openrta.yml`: contrato de datos v1 (lista blanca de columnas, tipos, claves).
 - `docs/diccionario.md`: diccionario de datos de la fuente, perfilada el 14/12/2026.
@@ -14,6 +14,8 @@ Tubería de datos abiertos sobre las viviendas y alojamientos turísticos de la 
 - `datos-plantilla/`: workflow programado que ejecuta la tubería dentro del repositorio privado de datos: captura, `dbt build`, edición mensual del oro y publicación.
 - `contracts/estado/v1/`: esquema de `estado.json`, el estado diario de la tubería, sin recuentos de alojamientos.
 - `.github/workflows/vigilancia.yml`: vigilancia independiente; abre un issue si la tubería lleva más de 36 h sin éxito y lo cierra al recuperarse.
+- `publico-plantilla/`: README propuesto para el repositorio público de datos.
+- `web/`: web estática que lee lo publicado (ver `web/README.md`).
 - `docs/operacion.md`: guía de operación (fallos, cuarentenas, correcciones, publicación).
 
 ## Fuente y licencia de los datos
@@ -61,4 +63,4 @@ Con Docker: `docker compose run --rm test`.
 
 ## Pila
 
-Python 3.13, DuckDB, dbt, shapely, Parquet, GitHub Actions, Docker. Prevista: una web estática con el estado de la tubería y los agregados.
+Python 3.13, DuckDB, dbt, shapely, Parquet, GitHub Actions, Docker. Web: TypeScript y Vite.
