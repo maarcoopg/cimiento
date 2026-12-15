@@ -1,0 +1,37 @@
+version: 2
+models:
+  - name: observaciones
+    description: Observación efectiva por fecha de captura, numerada. Es el único eje temporal del modelo.
+    config: {contract: {enforced: true}}
+    columns:
+      - {name: n, data_type: integer, constraints: [{type: not_null}], data_tests: [unique]}
+      - {name: fecha, data_type: date, constraints: [{type: not_null}], data_tests: [unique]}
+      - name: captura
+        data_type: varchar
+        constraints: [{type: not_null}]
+        data_tests:
+          - relationships: {arguments: {to: ref('stg_capturas'), field: captura}}
+      - name: origen
+        data_type: varchar
+        constraints: [{type: not_null}]
+        data_tests:
+          - accepted_values: {arguments: {values: [captura, sin_cambios]}}
+      - {name: es_sustitucion, data_type: boolean, constraints: [{type: not_null}]}
+      - {name: aceptada_utc, data_type: timestamp, constraints: [{type: not_null}]}
+      - {name: fecha_fuente, data_type: timestamp}
+      - {name: fuente_sha256, data_type: varchar}
+  - name: dias_captura
+    description: Calendario de días observados y desconocidos.
+    columns:
+      - {name: fecha, data_tests: [unique, not_null]}
+      - name: motivo_desconocido
+        data_tests:
+          - accepted_values: {arguments: {values: [cuarentena, error, sin_ejecucion, otro]}}
+          - not_null: {config: {where: not es_observado}}
+  - name: presencias
+    description: Presencias por alojamiento y observación, con generación y número de versión.
+    data_tests:
+      - combinacion_unica: {arguments: {columnas: [codigo, n]}}
+    columns:
+      - {name: generacion, data_tests: [not_null]}
+      - {name: num_version, data_tests: [not_null]}

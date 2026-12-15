@@ -139,19 +139,31 @@ class Almacen:
     def observaciones_efectivas(self, n: int) -> list[Captura]:
         """Una observación válida por fecha, las `n` fechas más recientes.
 
-        La observación de una fecha es su última revisión válida; si ese día no hubo revisión
-        nueva pero una ejecución registró «sin_cambios» frente a una captura válida, cuenta la
-        captura que repite (PLAN §2.1: los días sin observación válida son desconocidos).
+        Cuenta la primera aceptada del día (PLAN §2.1, docs/decisiones.md D5): una revisión válida
+        o un «sin_cambios», que equivale a la captura que repite. Otra revisión solo la sustituye
+        con un registro `supersede` explícito en ops/. Los días sin observación son desconocidos.
+        Mismo criterio que el modelo dbt `observaciones`.
         """
-        por_fecha: dict[str, Captura] = {}
+        ejecuciones = self.leer_ejecuciones()
+        sustituciones = {
+            r["capture_date"]: r.get("rev")
+            for r in sorted(ejecuciones, key=lambda r: (r.get("inicio_utc") or "", r.get("rev") or 0))
+            if r.get("tipo") == "supersede" and r.get("estado") == "ok" and r.get("capture_date")
+        }
+        # Orden de cada candidata: sustitución explícita, momento de aceptación, revisión nueva, rev.
+        candidatas: dict[str, list[tuple[tuple, Captura]]] = {}
         for c in self.capturas("bronze"):
-            por_fecha[c.fecha] = c  # en orden: se queda la última rev del día
-        for r in self.leer_ejecuciones():
+            m = c.manifiesto
+            aceptada = (m.get("liberacion") or {}).get("utc") or m.get("captura_utc") or ""
+            orden = (sustituciones.get(c.fecha) != c.rev, aceptada, 0, c.rev)
+            candidatas.setdefault(c.fecha, []).append((orden, c))
+        for r in ejecuciones:
             fecha, ref = r.get("capture_date"), r.get("igual_a")
-            if r.get("estado") == "sin_cambios" and fecha and ref and fecha not in por_fecha:
+            if r.get("estado") == "sin_cambios" and fecha and ref:
                 c = self.captura_por_ruta(ref)
                 if c is not None and c.zona == "bronze":
-                    por_fecha[fecha] = c
+                    candidatas.setdefault(fecha, []).append(((True, r.get("inicio_utc") or "", 1, c.rev), c))
+        por_fecha = {f: min(cs, key=lambda x: x[0])[1] for f, cs in candidatas.items()}
         return [por_fecha[f] for f in sorted(por_fecha)[-n:]] if n > 0 else []
 
     def siguiente_rev(self, fecha: str) -> int:

@@ -1,8 +1,12 @@
 # Atajos. En Windows sin make, ejecutar las órdenes equivalentes a mano.
 PY ?= .venv/bin/python
 DATOS ?= ../cimiento-datos
+# Salida de dbt, fuera del repo: se puede borrar y regenerar desde el bronce.
+PLATA ?= $(DATOS)/.staging/plata.duckdb
+DEMO ?= /tmp/cimiento-demo
+DBT = $(dir $(PY))dbt build --project-dir dbt --profiles-dir dbt
 
-.PHONY: instalar bloquear lint formato test captura docker-test
+.PHONY: instalar bloquear lint formato test captura plata plata-demo docker-test
 
 instalar:
 	python -m venv .venv
@@ -11,7 +15,7 @@ instalar:
 
 bloquear:
 	uv pip compile pyproject.toml --extra build --generate-hashes --python-version 3.13 --universal -o requirements/captura.lock
-	uv pip compile pyproject.toml --extra dev --extra build --generate-hashes --python-version 3.13 --universal -o requirements/dev.lock
+	uv pip compile pyproject.toml --extra dev --extra modelado --extra build --generate-hashes --python-version 3.13 --universal -o requirements/dev.lock
 	$(PY) -m pre_commit install
 
 lint:
@@ -26,6 +30,16 @@ test:
 
 captura:
 	$(PY) -m cimiento capturar --datos $(DATOS)
+
+plata:
+	mkdir -p $(dir $(PLATA))
+	CIMIENTO_DATOS=$(abspath $(DATOS)) CIMIENTO_PLATA=$(abspath $(PLATA)) $(DBT)
+
+# dbt build sobre un repo de datos sintético (ningún dato real).
+plata-demo:
+	rm -rf $(DEMO)
+	$(PY) -m tests.sinteticos $(DEMO)/datos
+	CIMIENTO_DATOS=$(abspath $(DEMO))/datos CIMIENTO_PLATA=$(abspath $(DEMO))/plata.duckdb $(DBT)
 
 docker-test:
 	docker compose run --rm test

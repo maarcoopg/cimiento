@@ -1,0 +1,118 @@
+version: 2
+# Contratos: el build falla si cambia una columna o su tipo. Solo se usan restricciones not_null:
+# el error de una clave primaria de DuckDB escribe el valor duplicado (un código) en el log.
+models:
+  - name: dim_alojamiento_generacion
+    description: Periodo observado de un código entre su aparición y su baja inferida.
+    config: {contract: {enforced: true}}
+    data_tests:
+      - combinacion_unica: {arguments: {columnas: [codigo, generacion]}}
+    columns:
+      - {name: id_generacion, data_type: varchar, constraints: [{type: not_null}], data_tests: [unique]}
+      - {name: codigo, data_type: varchar, constraints: [{type: not_null}]}
+      - {name: generacion, data_type: integer, constraints: [{type: not_null}]}
+      - name: estado
+        data_type: varchar
+        constraints: [{type: not_null}]
+        data_tests:
+          - accepted_values: {arguments: {values: [presente, ausente_provisional, baja_inferida]}}
+      - {name: primera_presencia, data_type: date, constraints: [{type: not_null}]}
+      - {name: ultima_presencia, data_type: date, constraints: [{type: not_null}]}
+      - name: primera_ausencia_valida
+        data_type: date
+        data_tests:
+          - not_null: {config: {where: estado <> 'presente'}}
+      - name: baja_detectada
+        data_type: date
+        data_tests:
+          - not_null: {config: {where: estado = 'baja_inferida'}}
+      - {name: es_carga_inicial, data_type: boolean, constraints: [{type: not_null}]}
+      - {name: identidad_ambigua, data_type: boolean, constraints: [{type: not_null}]}
+      - {name: ausencias_transitorias, data_type: integer, constraints: [{type: not_null}]}
+      - name: fecha_inscripcion
+        description: Fecha registral de la fuente (última presencia). No es un alta observada.
+        data_type: date
+      - {name: provincia_id, data_type: bigint}
+
+  - name: dim_alojamiento_version
+    description: Versiones SCD2 con intervalos semiabiertos [desde, hasta).
+    config: {contract: {enforced: true}}
+    data_tests:
+      - combinacion_unica: {arguments: {columnas: [codigo, generacion, desde]}}
+    columns:
+      - {name: id_version, data_type: varchar, constraints: [{type: not_null}], data_tests: [unique]}
+      - {name: codigo, data_type: varchar, constraints: [{type: not_null}]}
+      - {name: generacion, data_type: integer, constraints: [{type: not_null}]}
+      - {name: num_version, data_type: integer, constraints: [{type: not_null}]}
+      - name: desde
+        data_type: date
+        constraints: [{type: not_null}]
+        data_tests:
+          - relationships: {arguments: {to: ref('observaciones'), field: fecha}}
+      - name: hasta
+        data_type: date
+        data_tests:
+          - relationships: {arguments: {to: ref('observaciones'), field: fecha}}
+          - not_null: {config: {where: estado_cierre <> 'abierta'}}
+      - name: estado_cierre
+        data_type: varchar
+        constraints: [{type: not_null}]
+        data_tests:
+          - accepted_values: {arguments: {values: [abierta, cambio, baja_inferida]}}
+      - {name: hash_atributos, data_type: varchar, constraints: [{type: not_null}]}
+      - {name: plazas, data_type: bigint}
+      - {name: unidades, data_type: bigint}
+      - {name: rental_type_ind, data_type: varchar}
+      - {name: tipo_id, data_type: bigint}
+      - {name: tipo, data_type: varchar}
+      - {name: grupo_id, data_type: bigint}
+      - {name: grupo, data_type: varchar}
+      - {name: modalidad_id, data_type: bigint}
+      - {name: modalidad, data_type: varchar}
+      - {name: categoria_id, data_type: bigint}
+      - {name: categoria, data_type: varchar}
+      - {name: municipio_id, data_type: bigint}
+      - {name: municipio, data_type: varchar}
+      - {name: codigo_postal, data_type: varchar}
+      - {name: barrio_id, data_type: varchar, description: Nulo hasta F5.}
+      - {name: version_cartografia, data_type: varchar, description: Nulo hasta F5.}
+      - {name: dias_desconocidos_dentro, data_type: integer, constraints: [{type: not_null}]}
+      - {name: ausencias_transitorias_dentro, data_type: integer, constraints: [{type: not_null}]}
+
+  - name: eventos_alojamiento
+    description: Altas observadas, cambios, bajas inferidas, reapariciones e identidades ambiguas.
+    config: {contract: {enforced: true}}
+    columns:
+      - {name: id_evento, data_type: varchar, constraints: [{type: not_null}], data_tests: [unique]}
+      - {name: codigo, data_type: varchar, constraints: [{type: not_null}]}
+      - {name: generacion, data_type: integer, constraints: [{type: not_null}]}
+      - name: tipo
+        data_type: varchar
+        constraints: [{type: not_null}]
+        data_tests:
+          - accepted_values:
+              arguments: {values: [alta_observada, cambio, baja_inferida, reaparicion, identidad_ambigua]}
+      - {name: fecha, data_type: date, constraints: [{type: not_null}]}
+      - {name: fecha_deteccion, data_type: date, constraints: [{type: not_null}]}
+
+  - name: estado_actual
+    description: Un estado explícito por código; las bajas inferidas no tienen versión vigente.
+    config: {contract: {enforced: true}}
+    columns:
+      - {name: codigo, data_type: varchar, data_tests: [unique, not_null]}
+      - {name: generacion, data_type: integer}
+      - name: estado
+        data_type: varchar
+        data_tests:
+          - not_null
+          - accepted_values: {arguments: {values: [presente, ausente_provisional, baja_inferida]}}
+      - {name: primera_presencia, data_type: date}
+      - {name: ultima_presencia, data_type: date}
+      - {name: primera_ausencia_valida, data_type: date}
+      - {name: identidad_ambigua, data_type: boolean}
+      - name: id_version
+        data_type: varchar
+        data_tests:
+          - not_null: {config: {where: estado <> 'baja_inferida'}}
+          - relationships: {arguments: {to: ref('dim_alojamiento_version'), field: id_version}}
+      - {name: ultima_observacion, data_type: date}
