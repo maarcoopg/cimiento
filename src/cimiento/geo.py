@@ -17,6 +17,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from cimiento.errores import ErrorCaptura
+
 RE_ENTRADA = re.compile(r"^geo/capture_date=(\d{4}-\d{2}-\d{2})/rev=(\d+)/")
 AUTOR = {
     "GIT_AUTHOR_NAME": "cimiento-captura",
@@ -34,8 +36,8 @@ def es_repo_git(ruta: Path) -> bool:
 def _git(repo: Path, *args: str, env: dict | None = None, entrada: bytes | None = None) -> str:
     r = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, env=env, input=entrada)
     if r.returncode != 0:
-        # El mensaje de git puede incluir rutas, nunca contenido de ficheros.
-        raise RuntimeError(f"git {args[0]} falló: {r.stderr.decode(errors='replace').strip()[:300]}")
+        # Nunca se copia la salida de git al mensaje: solo la orden y el código de salida.
+        raise ErrorCaptura("E_GIT", f"git {args[0]} falló (código {r.returncode})")
     return r.stdout.decode().strip()
 
 

@@ -14,7 +14,13 @@ from pathlib import Path
 import duckdb
 
 RE_EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
-RE_TELEFONO = re.compile(r"(?<!\d)(?:\+34[ -]?)?[6789]\d{2}[ -]?\d{3}[ -]?\d{3}(?!\d)")
+# Teléfono español: 9 cifras empezando por 6-9, con prefijo +34/0034 opcional y separadores
+# espacio, guion o punto entre cifras («600 111 222», «600-11-12-22», «+34 600.111.222»).
+SEP_TEL = r"[ .\-]?"
+PATRON_TELEFONO = rf"(?:(?:\+|00)34{SEP_TEL})?[6789](?:{SEP_TEL}[0-9]){{8}}"
+RE_TELEFONO = re.compile(rf"(?<![0-9]){PATRON_TELEFONO}(?![0-9])")
+# Versión para DuckDB (RE2, sin lookbehind).
+RE2_TELEFONO = rf"(^|[^0-9+]){PATRON_TELEFONO}([^0-9]|$)"
 # Códigos de registro de OpenRTA: «VUT/SE/NNNNN», «H/SE/NNNNN», «CTC-2016...»...
 RE_CODIGO = re.compile(r"\b[A-Za-z.]{1,6}/[A-Za-z]{1,3}/\d{2,}")
 # Coordenadas UTM de Sevilla (x ~ 200.000-300.000, y ~ 4.100.000-4.200.000) con decimales.
@@ -70,7 +76,7 @@ def problemas_parquet(ruta: Path, permitidas: set[str]) -> list[str]:
             continue
         n_correo, n_tel = con.execute(
             f"""select count(*) filter (where regexp_matches("{col}", '[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\\.')),
-                       count(*) filter (where regexp_matches("{col}", '(^|[^0-9])[6789][0-9]{{8}}([^0-9]|$)'))
+                       count(*) filter (where regexp_matches("{col}", '{RE2_TELEFONO}'))
                 from p"""
         ).fetchone()
         if n_correo:
