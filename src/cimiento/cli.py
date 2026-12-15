@@ -94,6 +94,24 @@ def orden_liberar(args: argparse.Namespace) -> int:
     return SALIDA.get(registro["estado"], 1)
 
 
+def orden_asignar(args: argparse.Namespace) -> int:
+    from cimiento.captura import asignar_barrios
+
+    registro = asignar_barrios(args.datos)
+    _imprimir(registro)
+    return SALIDA.get(registro["estado"], 1)
+
+
+def orden_descargar_barrios(_args: argparse.Namespace) -> int:
+    from cimiento import cartografia
+    from cimiento.captura import cargar_config
+
+    cfg = cargar_config()["barrios"]
+    res = cartografia.descargar(cfg)
+    _imprimir(res | {"version_vigente": cfg["version"]})
+    return 0
+
+
 def construir_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="cimiento", description=__doc__)
     sub = ap.add_subparsers(dest="orden", required=True)
@@ -120,6 +138,13 @@ def construir_parser() -> argparse.ArgumentParser:
     p.add_argument("--rev", type=int, required=True, help="revisión de la cuarentena")
     p.add_argument("--motivo", required=True, help="por qué se libera (queda registrado)")
     p.set_defaults(func=orden_liberar)
+
+    p = sub.add_parser("asignar-barrios", help="calcula o repara las asignaciones de barrio que falten")
+    p.add_argument("--datos", type=Path, required=True, help="ruta del repositorio privado de datos")
+    p.set_defaults(func=orden_asignar)
+
+    p = sub.add_parser("descargar-barrios", help="descarga y valida la capa oficial de barrios (no la activa)")
+    p.set_defaults(func=orden_descargar_barrios)
     return ap
 
 

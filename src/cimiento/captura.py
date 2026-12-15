@@ -14,7 +14,9 @@ Flujo (PLAN §3.1-3.2):
 7. Promoción atómica: staging -> ruta final -> manifiesto (lo último).
 8. Rama `geo`: añade la captura (válida o en cuarentena), repara la última válida si falta y
    la fuente es la misma, y aplica la caducidad por fecha (90 días) en todas las ejecuciones.
-9. Siempre: una línea saneada en ops/pipeline_runs.jsonl; esa misma línea es la salida.
+9. Barrios: asigna los alojamientos de la capital (esta captura y las que falten). Si falla, la
+   captura no se ve afectada: queda un aviso y se repara en la siguiente ejecución.
+10. Siempre: una línea saneada en ops/pipeline_runs.jsonl; esa misma línea es la salida.
 """
 
 from __future__ import annotations
@@ -258,10 +260,16 @@ def capturar(
     }
     alm = Almacen(datos)
     alm.preparar()
-    ctx: dict = {"tmpdir": Path(tempfile.mkdtemp(prefix="cimiento_")), "staging": None}
+    ctx: dict = {"tmpdir": Path(tempfile.mkdtemp(prefix="cimiento_")), "staging": None, "coordenadas": {}}
     try:
         with alm.cerrojo():
-            _capturar(alm, registro, ctx, contrato, config, descargador, consultas, inicio)
+            try:
+                _capturar(alm, registro, ctx, contrato, config, descargador, consultas, inicio)
+            except Exception as e:
+                registro["estado"] = "error"
+                registro["motivos"].append(errores.motivo(e))
+            # También si la captura falla: puede haber asignaciones anteriores que reparar.
+            _asignar_barrios(alm, registro, contrato, config, inicio, ctx["coordenadas"])
     except Exception as e:
         registro["estado"] = "error"
         registro["motivos"].append(errores.motivo(e))
@@ -373,8 +381,12 @@ def _capturar(alm, registro, ctx, contrato, config, descargador, consultas, inic
     errores_ = list(v_contrato["errores"]) + errores_
     registro["avisos"] += v_contrato["avisos"]
     recuento = meta_s["recuento_api"]
-    if recuento is not None and recuento != filas_fuente:
-        registro["avisos"].append(f"transporte: la API cuenta {recuento} registros y el fichero {filas_fuente}")
+    registro["recuento"] = {"api": recuento, "fichero": filas_fuente}
+    tolerancia = config["fuente"].get("recuento_tolerancia", 0.001)
+    if recuento is not None and abs(recuento - filas_fuente) > tolerancia * max(recuento, filas_fuente):
+        registro["avisos"].append(
+            f"transporte: la API cuenta {recuento} registros y el fichero {filas_fuente} (tolerancia {tolerancia:.2%})"
+        )
     cob: dict[str, int] = {}
     if {"municipality_id", "object_type_id"} <= set(presentes):
         cob = validacion.cobertura(con)
@@ -452,6 +464,8 @@ def _capturar(alm, registro, ctx, contrato, config, descargador, consultas, inic
         anadir_geo.append(_entrada_geo(fecha, rev, ruta_geo))
     if zona == "bronze":
         geo_falta = False  # la última válida pasa a ser esta, que sí se añade
+        if info_geo:
+            ctx["coordenadas"][(fecha, rev)] = ruta_geo
     _cerrar_geo(alm, registro, cfg_geo, hoy, anadir_geo, geo_falta, es_git)
 
 
@@ -488,6 +502,39 @@ def _cerrar_geo(alm, registro, cfg_geo, hoy, anadir, geo_falta, es_git) -> None:
     except Exception as e:  # la captura ya está guardada; el fallo de geo se avisa
         registro["avisos"].append(f"geo: {errores.motivo(e)}")
         registro["geo"] = {"estado": "error"}
+
+
+def _asignar_barrios(alm, registro, contrato, config, ahora, locales=None) -> None:
+    """Completa las asignaciones de barrio. Nunca lanza: la captura ya está guardada."""
+    try:
+        from cimiento import barrios  # aquí, para que un fallo al cargar shapely tampoco la afecte
+
+        registro["barrios"] = barrios.completar(alm, contrato, config, ahora, locales)
+    except Exception as e:
+        registro["barrios"] = {"estado": "error", "motivos": [errores.motivo(e)]}
+    if registro["barrios"]["estado"] == "error":
+        motivos = registro["barrios"]["motivos"]
+        registro["avisos"].append(f"barrios: asignación incompleta, se reintentará en la próxima ejecución: {motivos}")
+
+
+def asignar_barrios(datos: Path, *, config: dict | None = None, ahora: dt.datetime | None = None) -> dict:
+    """Orden aparte: calcula o repara las asignaciones sin hacer ninguna captura."""
+    ahora = ahora or dt.datetime.now(dt.UTC)
+    alm = Almacen(datos)
+    alm.preparar()
+    # Sin `capture_date`: no es una observación y no debe contar en el calendario de capturas.
+    registro: dict = {
+        "run_id": f"asignar-{ahora.strftime('%Y%m%dT%H%M%SZ')}-{secrets.token_hex(3)}",
+        "tipo": "asignacion",
+        "inicio_utc": ahora.isoformat(timespec="seconds"),
+        "motivos": [],
+        "avisos": [],
+    }
+    with alm.cerrojo():
+        _asignar_barrios(alm, registro, contrato_mod.cargar_contrato(), config or cargar_config(), ahora)
+    registro["estado"] = registro["barrios"]["estado"]
+    registro["fin_utc"] = dt.datetime.now(dt.UTC).isoformat(timespec="seconds")
+    return registrar(alm, registro)
 
 
 def registrar(alm: Almacen, registro: dict) -> dict:
@@ -572,6 +619,7 @@ def liberar_cuarentena(
                     )
                 except Exception as e:
                     registro["avisos"].append(f"geo: {errores.motivo(e)}")
+            _asignar_barrios(alm, registro, contrato_mod.cargar_contrato(), config, ahora)
     except Exception as e:
         registro["estado"] = "error"
         registro["motivos"].append(errores.motivo(e))
