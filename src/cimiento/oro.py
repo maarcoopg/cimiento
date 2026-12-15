@@ -193,7 +193,7 @@ def validar(docs: dict[str, dict]) -> None:
         raise ErrorCaptura("E_DEDUCCION", f"{len(despejadas)} valores suprimidos se pueden despejar con lo publicado")
 
 
-def construir(datos: Path, trabajo: Path, directorio_cartografia: Path) -> Path:
+def construir(datos: Path, trabajo: Path, directorio_cartografia: Path, hasta_mes: str | None = None) -> Path:
     """`dbt build` completo (modelos y tests) en un directorio de trabajo. Devuelve la base privada."""
     base = trabajo / "plata.duckdb"
     env = os.environ | {
@@ -206,6 +206,8 @@ def construir(datos: Path, trabajo: Path, directorio_cartografia: Path) -> Path:
         "PYTHONUTF8": "1",
     }
     orden = [sys.executable, "-m", "dbt.cli.main", "--no-use-colors", "build"]
+    if hasta_mes:
+        orden += ["--vars", json.dumps({"oro_hasta_mes": hasta_mes})]
     r = subprocess.run(
         [*orden, "--project-dir", "dbt", "--profiles-dir", "dbt"], cwd=cimiento.raiz(), env=env, capture_output=True
     )
@@ -277,13 +279,22 @@ def publicar(contenidos: dict[str, bytes], salida: Path) -> str:
     return "ok"
 
 
-def exportar(datos: Path, salida: Path, directorio_cartografia: Path | None = None) -> dict:
-    """Construye, comprueba y publica. Devuelve un resumen apto para imprimir."""
+def exportar(
+    datos: Path, salida: Path, directorio_cartografia: Path | None = None, hasta_mes: str | None = None
+) -> dict:
+    """Construye, comprueba y publica. Devuelve un resumen apto para imprimir.
+
+    Con `hasta_mes` la salida termina en ese mes, que tiene que estar cerrado (edición mensual, D10).
+    """
     # Lo primero: si lo que sigue falla, la última salida válida tiene que estar en su sitio.
     recuperada = recuperar(salida)
     directorio = directorio_cartografia or cartografia.directorio(cargar_config()["barrios"])
     with tempfile.TemporaryDirectory(prefix="cimiento_oro_", ignore_cleanup_errors=True) as tmp:
-        ciudad, barrios = componer(construir(datos, Path(tmp), directorio))
+        ciudad, barrios = componer(construir(datos, Path(tmp), directorio, hasta_mes))
+    if hasta_mes:
+        ultimo = ciudad["meses"][-1]
+        if ultimo["mes"] != hasta_mes or ultimo["provisional"] or not ultimo["bajas_cerradas"]:
+            raise ErrorCaptura("E_MES_ABIERTO", "el mes pedido no está cerrado: no se puede publicar su edición")
     contenidos = {"ciudad.json": serializar(ciudad), "barrios.json": serializar(barrios)}
     meta = componer_meta(ciudad, barrios, contenidos, _cartografias(directorio, barrios))
     contenidos["meta.json"] = serializar(meta, indent=2)

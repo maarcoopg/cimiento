@@ -30,6 +30,8 @@ vars:
   # Oro (docs/decisiones.md D9): una celda con menos viviendas que min_celda no se publica.
   min_celda: 5
   sin_barrio: sin-barrio
+  # Último mes que se publica («AAAA-MM»); vacío, todos. Lo fija la edición mensual (D10).
+  oro_hasta_mes: ""
   # Primer mes de la serie registral: el registro de VUT de Andalucía empieza en mayo de 2016.
   inicio_registral: "2016-05-01"
 

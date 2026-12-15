@@ -115,6 +115,10 @@ def _atacar_grupo(
 def _imposibles(meses: list[dict], n_ausencias: int) -> set[tuple[str, str]]:
     """Movimientos que valen 0 solo por el calendario, contando observaciones como lo haría un lector."""
     res, final, n = set(), sum(m["dias_observados"] for m in meses), 0
+    con_dato = [m for m in meses if m["estado"] == "con_dato"]
+    if con_dato and con_dato[-1]["bajas_cerradas"]:
+        # Edición que termina en un mes cerrado: hay observaciones posteriores aunque no se publiquen.
+        final += n_ausencias - 1
     for m in meses:
         if m["estado"] != "con_dato":
             continue
