@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <!-- comun -->
+    <title>Barrios: Cimiento</title>
+    <meta name="description" content="Viviendas de uso turístico por barrio y mes en Sevilla capital, con mapa, tabla y series de la ciudad." />
+    <meta property="og:title" content="Barrios: Cimiento" />
+    <meta property="og:description" content="Viviendas de uso turístico por barrio y mes en Sevilla capital, con mapa, tabla y series de la ciudad." />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="es_ES" />
+    <script type="module" src="/src/paginas/barrios.ts"></script>
+  </head>
+  <body>
+    <!-- cabecera -->
+    <main id="contenido" class="pagina">
+      <h1>Viviendas turísticas por barrio</h1>
+      <p class="entrada" id="contexto" aria-live="polite"><span class="cargando">Cargando la última edición…</span></p>
+      <div id="barrios"></div>
+
+      <section class="seccion" aria-labelledby="ciudad" id="seccion-ciudad" hidden>
+        <h2 id="ciudad">La ciudad, mes a mes</h2>
+        <p class="entradilla">
+          Lo que Cimiento ha visto comparando sus propias copias. Cada mes se cuenta en su última observación válida.
+        </p>
+        <div id="observada"></div>
+      </section>
+
+      <section class="seccion" aria-labelledby="registral" id="seccion-registral" hidden>
+        <h2 id="registral">Cuándo se inscribieron las que siguen hoy</h2>
+        <p class="entradilla">
+          Esta serie es otra cosa. Reparte las viviendas que hoy están en el registro por la fecha de inscripción que
+          declara la fuente. Las que se dieron de baja por el camino no aparecen, así que los años antiguos salen más
+          bajos de lo que fueron. No se suma a las altas observadas.
+        </p>
+        <div id="registro"></div>
+      </section>
+    </main>
+    <!-- pie -->
+  </body>
+</html>

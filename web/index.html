@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <!-- comun -->
+    <title>Cimiento: las viviendas turísticas de Sevilla, día a día</title>
+    <meta name="description" content="Una tubería de datos abiertos que guarda cada día el registro de viviendas turísticas de Sevilla y publica su evolución por barrio y mes." />
+    <meta property="og:title" content="Cimiento: las viviendas turísticas de Sevilla, día a día" />
+    <meta property="og:description" content="Una tubería de datos abiertos que guarda cada día el registro de viviendas turísticas de Sevilla y publica su evolución por barrio y mes." />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="es_ES" />
+    <script type="module" src="/src/paginas/inicio.ts"></script>
+  </head>
+  <body>
+    <!-- cabecera -->
+    <main id="contenido">
+      <section class="portada" aria-labelledby="titulo">
+        <div class="portada-texto">
+          <h1 id="titulo">Las viviendas turísticas de Sevilla, seguidas día a día</h1>
+          <p class="entrada">
+            El registro oficial enseña lo que hay hoy y no guarda lo que había ayer. Cimiento lo copia cada día y, al
+            comparar las copias, construye esa historia.
+          </p>
+          <p class="acciones">
+            <a class="boton principal" href="/barrios">Ver los barrios</a>
+            <a class="boton" href="https://github.com/maarcoopg/cimiento">Ver el código</a>
+          </p>
+        </div>
+        <div class="cifra" id="cifra" aria-live="polite"><p class="cargando">Cargando el último dato…</p></div>
+        <ol class="capas" aria-label="Las cuatro capas por las que pasa el dato, de la fuente a lo publicado">
+          <li class="capa fuente"><strong>Fuente</strong><span>El registro público de la Junta de Andalucía: solo el estado de hoy.</span></li>
+          <li class="capa bronce"><strong>Bronce</strong><span>Una copia diaria, comprobada y que ya no se toca.</span></li>
+          <li class="capa plata"><strong>Plata</strong><span>Las copias, comparadas entre sí.</span></li>
+          <li class="capa oro"><strong>Oro</strong><span>Totales por barrio y mes.</span></li>
+        </ol>
+      </section>
+
+      <section class="seccion viaje" aria-labelledby="viaje">
+        <div class="viaje-titulo">
+          <h2 id="viaje">Cómo viaja el dato</h2>
+          <p class="entradilla">
+            Cada capa se apoya en la anterior. Si hay un error en una de las de arriba, se derriba y se vuelve a levantar
+            desde las copias.
+          </p>
+        </div>
+        <ol class="etapas">
+          <li class="etapa fuente">
+            <div class="material">
+              <h3>Fuente</h3>
+              <p>JSON, unos 333 MB al día</p>
+            </div>
+            <div class="que-hace">
+              <p>
+                El Registro de Turismo de Andalucía (OpenRTA) publica un fichero con todos los alojamientos de la
+                comunidad: 179.273 el 14 de diciembre de 2026. No trae histórico ni avisa de qué ha cambiado, así que
+                hay que descargarlo entero cada día.
+              </p>
+              <p class="garantia">Nombres, direcciones, teléfonos y referencias catastrales se descartan al entrar.</p>
+            </div>
+          </li>
+          <li class="etapa bronce">
+            <div class="material">
+              <h3>Bronce</h3>
+              <p>Python, contrato de datos y Parquet</p>
+            </div>
+            <div class="que-hace">
+              <p>
+                La copia del día se contrasta con un contrato de datos: columnas, tipos, claves únicas y número de filas
+                esperado. Si cumple, se archiva en Parquet con su huella y no se modifica nunca más.
+              </p>
+              <p class="garantia">Si llega un fichero a medias, va a cuarentena. No genera bajas falsas.</p>
+            </div>
+          </li>
+          <li class="etapa plata">
+            <div class="material">
+              <h3>Plata</h3>
+              <p>dbt y DuckDB</p>
+            </div>
+            <div class="que-hace">
+              <p>
+                dbt y DuckDB comparan las copias y anotan qué aparece, qué cambia y qué deja de verse, con las fechas de
+                cada versión (modelo SCD2). Cada vivienda se asocia a su barrio sin arrastrar sus coordenadas.
+              </p>
+              <p class="garantia">Un día sin copia queda como desconocido: no cuenta como presencia ni como ausencia.</p>
+            </div>
+          </li>
+          <li class="etapa oro">
+            <div class="material">
+              <h3>Oro</h3>
+              <p>dbt, supresión estadística y JSON</p>
+            </div>
+            <div class="que-hace">
+              <p>
+                Solo salen totales por barrio y mes, en tres ficheros JSON que esta web lee al abrirse. Cada edición se
+                publica con el mes cerrado; la primera, de lanzamiento, es provisional.
+              </p>
+              <p class="garantia">
+                Los grupos de menos de 5 viviendas se ocultan. Un programa intenta deducirlos y, si lo consigue, no se
+                publica.
+              </p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <section class="seccion dos">
+        <div>
+          <h2>¿Sigue en marcha?</h2>
+          <div id="frescura" aria-live="polite"><p class="cargando">Comprobando la última captura…</p></div>
+          <p><a href="/estado">Calendario de capturas y controles de calidad</a></p>
+        </div>
+        <div>
+          <h2>Para quien revise el código</h2>
+          <p>
+            Python, DuckDB, dbt, Parquet, GitHub Actions y Docker. Sin servidores ni coste fijo. Cada decisión está
+            escrita con su motivo y con lo que no garantiza.
+          </p>
+          <ul class="enlaces">
+            <li><a href="https://github.com/maarcoopg/cimiento/blob/main/docs/decisiones.md">Decisiones de arquitectura</a></li>
+            <li><a href="https://github.com/maarcoopg/cimiento/blob/main/contracts/openrta.yml">Contrato de datos de la fuente</a></li>
+            <li><a href="https://github.com/maarcoopg/cimiento/tree/main/dbt/models">Modelos dbt</a></li>
+            <li><a href="https://github.com/maarcoopg/cimiento/tree/main/tests">Pruebas, también las adversariales</a></li>
+          </ul>
+        </div>
+      </section>
+    </main>
+    <!-- pie -->
+  </body>
+</html>
