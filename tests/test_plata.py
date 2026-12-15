@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import json
 import os
 import subprocess
@@ -14,7 +15,7 @@ import pytest
 
 from cimiento.almacen import Almacen, ruta_relativa
 from cimiento.captura import liberar_cuarentena
-from tests.sinteticos import CASOS, OBSERVADOS, codigo, construir, dia, sustituir
+from tests.sinteticos import CASOS, OBSERVADOS, codigo, construir, dia, ejecutar_dia, filas_del_dia, sustituir
 
 RAIZ = Path(__file__).resolve().parents[1]
 CASO = {codigo(c): c for c in CASOS}
@@ -253,6 +254,50 @@ def test_cuarentena_liberada_cuenta_desde_su_liberacion(tmp_path):
     assert r["estado"] == "liberada"
     salida = construir_plata(datos, tmp_path / "plata")
     assert [f[0].day for f in consulta(salida, "select fecha from observaciones order by n")] == [1, 2, 3, 4, 7]
+
+
+def test_liberacion_posterior_no_desplaza_a_la_aceptada(tmp_path):
+    """Cuarentena a las 14, revisión válida a las 18 y liberación días después: cuenta la de las 18."""
+    datos = construir(tmp_path / "datos", hasta=4)
+    assert ejecutar_dia(datos, 4, 18, filas_del_dia(4))["rev"] == 1
+    r = liberar_cuarentena(datos, str(dia(4)), 0, "cambio real", ahora=dt.datetime(2026, 1, 8, 9, tzinfo=dt.UTC))
+    assert (r["estado"], r["rev"]) == ("liberada", 2)
+    aceptada = ruta_relativa("bronze", str(dia(4)), 1).as_posix()
+    salida = construir_plata(datos, tmp_path / "plata")
+    assert consulta(salida, "select captura, es_sustitucion from observaciones where day(fecha) = 4") == [
+        (aceptada, False)
+    ]
+    ultima = Almacen(datos).observaciones_efectivas(1)[0]
+    assert (ultima.fecha, ultima.rev) == (str(dia(4)), 1)
+
+
+def test_dias_desconocidos_finales_cuentan_en_versiones_abiertas(tmp_path):
+    datos = tmp_path / "datos"
+    datos.mkdir()
+    assert ejecutar_dia(datos, 1, 14, filas_del_dia(1))["estado"] == "ok"
+    for n in (2, 3):
+        assert ejecutar_dia(datos, n, 14, None)["estado"] == "error"
+    salida = construir_plata(datos, tmp_path / "plata")
+    sql = "select distinct estado_cierre, dias_desconocidos_dentro from dim_alojamiento_version"
+    assert consulta(salida, sql) == [("abierta", 2)]
+
+
+def test_captura_efectiva_vacia_no_pasa(tmp_path):
+    """Un Parquet con 0 filas y hash coherente, pero con filas en su manifiesto, hace fallar el build."""
+    datos = construir(tmp_path / "datos", hasta=3)
+    ruta = Almacen(datos).capturas("bronze")[-1].ruta
+    parquet, vacio = ruta / "openrta.parquet", tmp_path / "vacio.parquet"
+    duckdb.execute(
+        f"copy (from read_parquet('{parquet.as_posix()}', hive_partitioning = false) limit 0) "
+        f"to '{vacio.as_posix()}' (format parquet)"
+    )
+    parquet.write_bytes(vacio.read_bytes())
+    manifiesto = json.loads((ruta / "manifest.json").read_text(encoding="utf-8"))
+    assert manifiesto["ficheros"]["openrta.parquet"]["filas"] > 0
+    manifiesto["ficheros"]["openrta.parquet"]["sha256"] = hashlib.sha256(parquet.read_bytes()).hexdigest()
+    (ruta / "manifest.json").write_text(json.dumps(manifiesto), encoding="utf-8")
+    assert dbt(datos, tmp_path / "plata").returncode != 0
+    assert fallidos(tmp_path / "plata") == {"filas_segun_manifiesto"}
 
 
 def test_fallos_bloquean_y_no_muestran_codigos(tmp_path):

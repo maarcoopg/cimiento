@@ -4,6 +4,10 @@ with ultima as (
     select max(n) as n from {{ ref('observaciones') }}
 ),
 
+calendario as (
+    select max(fecha) as ultimo_dia from {{ ref('dias_captura') }}
+),
+
 versiones as (
     select
         codigo,
@@ -71,10 +75,12 @@ select
     -- F5 los rellenará desde asignacion_barrio; hasta entonces son nulos y no entran en el hash.
     cast(null as varchar) as barrio_id,
     cast(null as varchar) as version_cartografia,
-    -- Días naturales sin observación válida dentro del intervalo (hasta la última observación si sigue abierta).
-    cast((f.fecha - d.fecha) - (f.n - v.n_desde) as integer) as dias_desconocidos_dentro,
+    -- Días naturales sin observación válida dentro del intervalo (si sigue abierta,
+    -- hasta el último día de dias_captura inclusive, aunque acabe en días desconocidos).
+    cast((case when v.n_hasta is null then c.ultimo_dia else f.fecha end - d.fecha) - (f.n - v.n_desde) as integer) as dias_desconocidos_dentro,
     cast(coalesce(v.n_hasta, v.n_ultima + 1) - v.n_desde - v.presencias as integer) as ausencias_transitorias_dentro
 from con_fin as v
+cross join calendario as c
 inner join {{ ref('observaciones') }} as d on d.n = v.n_desde
 left join {{ ref('observaciones') }} as h on h.n = v.n_hasta
 inner join {{ ref('observaciones') }} as f on f.n = coalesce(v.n_hasta, v.n_final)
