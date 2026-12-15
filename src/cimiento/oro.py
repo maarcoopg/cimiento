@@ -43,8 +43,9 @@ NOTAS = [
     "así que un mes ya publicado puede revisarse; «bajas_cerradas» indica que sus ausencias están resueltas.",
     "Las ausencias provisionales no cuentan en el stock ni en las bajas.",
     "«no_aplica»: con las observaciones disponibles todavía no puede haber ningún movimiento de ese tipo.",
-    "Las altas observadas excluyen la carga inicial y las reapariciones. Los cambios de tipo o de municipio "
-    "mueven el stock sin ser altas ni bajas.",
+    "Las altas observadas excluyen la carga inicial. Las reapariciones tras una baja, las vueltas de una "
+    "ausencia corta y los cambios de tipo o de municipio también mueven el stock y no se publican: la "
+    "variación del stock no tiene por qué coincidir con altas menos bajas.",
     "Las inscripciones registrales solo incluyen viviendas que siguen en el registro (sesgo de "
     "supervivencia). Es otra serie: no se suma a las altas observadas.",
     "Las plazas son las declaradas en el registro; unas pocas viviendas no las declaran.",
@@ -187,8 +188,7 @@ def validar(docs: dict[str, dict]) -> None:
         problemas = privacidad.problemas_registro(json.loads(texto))
         if problemas:
             raise ErrorCaptura("E_PRIVACIDAD", f"{nombre} contiene textos con forma de {', '.join(problemas)}")
-    minimo = docs["meta.json"]["parametros"]["min_celda"]
-    despejadas = deduccion.determinadas(docs["ciudad.json"], docs["barrios.json"], minimo)
+    despejadas = deduccion.determinadas(docs["ciudad.json"], docs["barrios.json"], **docs["meta.json"]["parametros"])
     if despejadas:
         raise ErrorCaptura("E_DEDUCCION", f"{len(despejadas)} valores suprimidos se pueden despejar con lo publicado")
 
@@ -220,21 +220,47 @@ def construir(datos: Path, trabajo: Path, directorio_cartografia: Path) -> Path:
     return base
 
 
-def publicar(contenidos: dict[str, bytes], salida: Path) -> str:
-    """Cambia el directorio entero de una vez: nunca queda una mezcla de dos ediciones."""
+def _auxiliares(salida: Path) -> tuple[Path, Path]:
+    return salida.with_name(f".{salida.name}.nuevo"), salida.with_name(f".{salida.name}.anterior")
+
+
+def recuperar(salida: Path) -> bool:
+    """Deshace lo que dejara a medias una exportación interrumpida. Cierto si ha devuelto la salida anterior."""
     salida = salida.resolve()
-    nuevo, anterior = (salida.with_name(f".{salida.name}.{s}") for s in ("nuevo", "anterior"))
-    if not salida.exists() and anterior.exists():  # interrumpida entre los dos cambios de nombre
+    nuevo, anterior = _auxiliares(salida)
+    devuelta = not salida.exists() and anterior.exists()
+    if devuelta:  # murió entre los dos cambios de nombre
         os.replace(anterior, salida)
+    for resto in (nuevo, anterior):
+        if resto.exists():
+            shutil.rmtree(resto)
+    return devuelta
+
+
+def comprobar(salida: Path) -> None:
+    """Para quien despliega: los tres ficheros están y los dos de datos son los que describe `meta.json`."""
+    try:
+        huellas = json.loads((salida / "meta.json").read_text(encoding="utf-8"))["ficheros"]
+        completo = set(huellas) == {"ciudad.json", "barrios.json"} and all(
+            hashlib.sha256((salida / n).read_bytes()).hexdigest() == h["sha256"] for n, h in huellas.items()
+        )
+    except (OSError, ValueError, KeyError, TypeError):
+        completo = False
+    if not completo:
+        raise ErrorCaptura("E_CONJUNTO", "la salida falta, está incompleta o mezcla dos ediciones")
+
+
+def publicar(contenidos: dict[str, bytes], salida: Path) -> str:
+    """Cambia el directorio entero: nunca queda una mezcla de dos ediciones."""
+    salida = salida.resolve()
+    recuperar(salida)
+    nuevo, anterior = _auxiliares(salida)
     if salida.exists():
         ajenos = {p.name for p in salida.iterdir()} - set(contenidos)
         if ajenos:
             raise ErrorCaptura("E_SALIDA", f"el directorio de salida contiene {len(ajenos)} elementos ajenos")
         if all((salida / n).is_file() and (salida / n).read_bytes() == c for n, c in contenidos.items()):
             return "sin_cambios"
-    for resto in (nuevo, anterior):
-        if resto.exists():
-            shutil.rmtree(resto)
     nuevo.mkdir(parents=True)
     for nombre, contenido in contenidos.items():
         (nuevo / nombre).write_bytes(contenido)
@@ -253,6 +279,8 @@ def publicar(contenidos: dict[str, bytes], salida: Path) -> str:
 
 def exportar(datos: Path, salida: Path, directorio_cartografia: Path | None = None) -> dict:
     """Construye, comprueba y publica. Devuelve un resumen apto para imprimir."""
+    # Lo primero: si lo que sigue falla, la última salida válida tiene que estar en su sitio.
+    recuperada = recuperar(salida)
     directorio = directorio_cartografia or cartografia.directorio(cargar_config()["barrios"])
     with tempfile.TemporaryDirectory(prefix="cimiento_oro_", ignore_cleanup_errors=True) as tmp:
         ciudad, barrios = componer(construir(datos, Path(tmp), directorio))
@@ -261,9 +289,11 @@ def exportar(datos: Path, salida: Path, directorio_cartografia: Path | None = No
     contenidos["meta.json"] = serializar(meta, indent=2)
     validar({"ciudad.json": ciudad, "barrios.json": barrios, "meta.json": meta})
     estado = publicar(contenidos, salida)
-    ataque = deduccion.atacar(ciudad, barrios, meta["parametros"]["min_celda"])
+    comprobar(salida)
+    ataque = deduccion.atacar(ciudad, barrios, **meta["parametros"])
     return {
         "estado": estado,
+        "recuperada": recuperada,
         "datos_hasta": meta["datos_hasta"],
         "meses": len(ciudad["meses"]),
         "bytes": {nombre: len(c) for nombre, c in contenidos.items()},

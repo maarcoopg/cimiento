@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import datetime as dt
 import itertools
 import json
 import os
@@ -19,7 +20,8 @@ import pytest
 import cimiento
 from cimiento import captura, cli, deduccion, oro
 from cimiento.errores import ErrorCaptura
-from tests.sinteticos import BARRIOS_ORO, construir, construir_oro
+from tests.conftest import fila
+from tests.sinteticos import BARRIOS_ORO, SANTA_CRUZ, construir, construir_oro, ejecutar_fecha
 from tests.test_plata import RAIZ, construir_plata, consulta, dbt, fallidos
 
 MARZO, ABRIL = "2026-03-05", "2026-04-02"
@@ -98,8 +100,8 @@ def test_mes_en_curso_y_su_revision(docs, docs_marzo):
     assert mes(docs[0], "2026-03")["bajas_inferidas"] == publicado(8)
     ataque = [h for h in deduccion.atacar(*docs_marzo) if (h.tabla, h.mes) == ("ciudad", "2026-03")]
     assert {(h.medida, h.minimo, h.maximo) for h in ataque} == {
-        ("bajas_inferidas", 0, 8),
-        ("ausentes_provisionales", 0, 8),
+        ("bajas_inferidas", 0, None),
+        ("ausentes_provisionales", 0, None),
     }
 
 
@@ -144,6 +146,115 @@ def test_ciudad_pequena_no_publica_ni_el_total(tmp_path):
     ciudad, barrios = oro.componer(salida / "plata.duckdb")
     assert medidas(ciudad["meses"][0])[0] == SUPRIMIDO and barrios["meses"][0]["publicados"] == {}
     assert {m["estado"] for m in ciudad["inscripciones_registrales"]["meses"]} == {"suprimido"}
+
+
+# ---- movimientos entre meses: calendario, cuadre y arrastre ------------------------------------
+
+
+def historia(datos: Path, dias: dict[str, range | set | list], **otros_tipos) -> Path:
+    """Viviendas presentes cada día, todas en el mismo barrio. `otros_tipos`: v<número>=(desde, es_vut)."""
+    datos.mkdir(parents=True)
+    for fecha, presentes in dias.items():
+        filas = []
+        for i in sorted(presentes):
+            f = fila(i, 6372, "SEVILLA", 46, "Vivienda de uso turístico")
+            f["coord_x"], f["coord_y"] = SANTA_CRUZ
+            desde, es_vut = otros_tipos.get(f"v{i}", ("", True))
+            if (fecha >= desde) != es_vut:
+                f |= {"object_type_id": 3, "objects_type_id": "Hotel"}
+            filas.append(f)
+        assert ejecutar_fecha(datos, dt.date.fromisoformat(fecha), 14, filas)["estado"] in ("ok", "sin_cambios")
+    return datos
+
+
+def exportar_y_leer(datos: Path, salida: Path) -> tuple[dict, dict]:
+    oro.exportar(datos, salida)
+    oro.comprobar(salida)
+    return tuple(json.loads((salida / n).read_text(encoding="utf-8")) for n in ("ciudad.json", "barrios.json"))
+
+
+def test_mes_con_solo_la_primera_observacion_no_admite_movimientos(tmp_path):
+    """Primera observación el 31/01: ninguna ausencia puede fecharse en enero, aunque febrero traiga tres más."""
+    base = set(range(1, 101))
+    dias = {"2026-01-31": base, "2026-02-01": base, "2026-02-02": base | {101}, "2026-02-03": base | {101, 102}}
+    ciudad, barrios = exportar_y_leer(historia(tmp_path / "datos", dias), tmp_path / "oro")
+    assert medidas(mes(ciudad, "2026-01"))[1:] == [NO_APLICA] * 3
+    assert medidas(mes(ciudad, "2026-02"))[1:] == [SUPRIMIDO] * 3
+    # Marcar como suprimido lo que el calendario impide equivale a publicar un cero.
+    mes(ciudad, "2026-01")["bajas_inferidas"] = SUPRIMIDO
+    halladas = deduccion.determinadas(ciudad, barrios)
+    assert [(h.mes, h.medida, h.minimo) for h in halladas] == [("2026-01", "bajas_inferidas", 0)]
+
+
+def test_calendario_del_atacante_coincide_con_el_modelo(docs, docs_marzo):
+    for ciudad, _ in (docs, docs_marzo):
+        campos = ("altas_observadas", "bajas_inferidas", "ausentes_provisionales")
+        con_dato = [m for m in ciudad["meses"] if m["estado"] == "con_dato"]
+        no_aplica = {(m["mes"], c) for m in con_dato for c in campos if m[c] == NO_APLICA}
+        assert deduccion._imposibles(ciudad["meses"], 3) == no_aplica
+
+
+def test_los_movimientos_no_publicados_no_bloquean_ni_inventan_ceros(tmp_path):
+    """Marzo: 5 altas, 5 bajas, 1 ausente, 6 reapariciones, una vuelta de ausencia y tres cambios de tipo.
+    Altas menos variación del stock da 0: suponer que no hay más movimientos «demostraría» 0 bajas y 0 ausentes."""
+    base = set(range(1, 110))  # 109, con 107 a 109 que cambian de tipo
+    sin_seis, marzo = base - set(range(1, 7)), (base | set(range(201, 206))) - set(range(11, 16))
+    dias = {
+        "2026-01-14": base,
+        "2026-01-28": sin_seis,
+        "2026-01-29": sin_seis,
+        "2026-01-30": sin_seis - {20},  # vuelve en marzo: ausencia transitoria
+        **dict.fromkeys(("2026-03-02", "2026-03-03", "2026-03-04"), marzo),
+        "2026-03-05": marzo - {30},
+    }
+    tipos = {"v107": ("2026-03-02", False), "v108": ("2026-03-03", False), "v109": ("2026-03-04", True)}
+    datos = historia(tmp_path / "datos", dias, **tipos)
+    plata = construir_plata(datos, tmp_path / "p")  # incluye el test movimientos_cuadran
+    columnas = "altas, reapariciones, entradas, bajas, salidas, ausentes, transitorios"
+    assert consulta(plata, f"select {columnas} from movimientos_mes order by mes") == [
+        (0, 0, 0, 6, 0, 0, 1),
+        (0, 0, 0, 0, 0, 0, 0),
+        (5, 6, 1, 5, 2, 1, 0),
+    ]
+    ciudad, barrios = exportar_y_leer(datos, tmp_path / "oro")
+    enero, ultimo = mes(ciudad, "2026-01"), mes(ciudad, "2026-03")
+    assert ultimo["viviendas"]["valor"] - enero["viviendas"]["valor"] == 5
+    assert medidas(ultimo)[1:] == [publicado(5), SUPRIMIDO, SUPRIMIDO]
+    assert {h.maximo for h in deduccion.atacar(ciudad, barrios) if h.tabla == "ciudad"} == {None}
+
+
+def test_el_cuadre_de_movimientos_detecta_un_termino_que_falta(tmp_path):
+    datos = historia(tmp_path / "datos", {"2026-01-14": range(1, 101), "2026-01-15": range(1, 101)})
+    plata = construir_plata(datos, tmp_path / "p")
+    with duckdb.connect(str(plata / "plata.duckdb")) as con:
+        con.execute("update movimientos_mes set reapariciones = 1")
+    orden = [sys.executable, "-m", "dbt.cli.main", "test", "--select", "movimientos_cuadran"]
+    env = os.environ | {
+        "CIMIENTO_DATOS": str(datos),
+        "CIMIENTO_PLATA": str(plata / "plata.duckdb"),
+        "DBT_TARGET_PATH": str(plata / "target"),
+        "DBT_LOG_PATH": str(plata / "logs"),
+    }
+    r = subprocess.run(
+        [*orden, "--project-dir", "dbt", "--profiles-dir", "dbt"], cwd=RAIZ, env=env, capture_output=True
+    )
+    assert r.returncode != 0 and fallidos(plata) == {"movimientos_cuadran"}
+
+
+def test_ausentes_suprimidos_del_mes_anterior_arrastran_al_siguiente(tmp_path):
+    """Enero acaba con 1 ausente suprimido; el 01/02 hay 5 altas y 6 ausentes. Publicarlos daría el 1."""
+    base = set(range(1, 121))
+    dias = {
+        "2026-01-14": base,
+        "2026-01-15": base,
+        "2026-01-31": base - {1},
+        "2026-02-01": (base | set(range(201, 206))) - set(range(1, 7)),
+    }
+    ciudad, barrios = exportar_y_leer(historia(tmp_path / "datos", dias), tmp_path / "oro")
+    assert medidas(mes(ciudad, "2026-02"))[1:] == [SUPRIMIDO, NO_APLICA, SUPRIMIDO]
+    mes(ciudad, "2026-02").update(altas_observadas=publicado(5), ausentes_provisionales=publicado(6))
+    halladas = deduccion.determinadas(ciudad, barrios)
+    assert [(h.mes, h.medida, h.minimo) for h in halladas] == [("2026-01", "ausentes_provisionales", 1)]
 
 
 # ---- regla de supresión, de forma exhaustiva ---------------------------------------------------
@@ -367,6 +478,41 @@ def test_cambio_de_directorio_atomico(tmp_path, monkeypatch):
     (salida / "ajeno.txt").write_text("no es nuestro", encoding="utf-8")
     with pytest.raises(ErrorCaptura, match="E_SALIDA"):
         oro.publicar({"a.json": b"4", "b.json": b"4"}, salida)
+
+
+def test_una_interrupcion_se_recupera_antes_de_construir(exportado, tmp_path, monkeypatch):
+    """Muerta entre los dos cambios de nombre y con el siguiente build roto: la salida anterior vuelve igual."""
+    salida = tmp_path / "oro"
+    shutil.copytree(exportado, tmp_path / ".oro.anterior")
+    shutil.copytree(exportado, tmp_path / ".oro.nuevo")
+    with pytest.raises(ErrorCaptura, match="E_CONJUNTO"):
+        oro.comprobar(salida)
+
+    def falla(*_):
+        assert contenido(salida) == contenido(exportado)
+        raise ErrorCaptura("E_DBT", "roto")
+
+    monkeypatch.setattr(oro, "construir", falla)
+    with pytest.raises(ErrorCaptura, match="E_DBT"):
+        oro.exportar(tmp_path / "datos", salida)
+    assert [p.name for p in tmp_path.iterdir()] == ["oro"]
+    # Muerta antes o después del cambio: la salida que hay es la buena y los restos sobran.
+    shutil.copytree(exportado, tmp_path / ".oro.anterior")
+    (tmp_path / ".oro.nuevo").mkdir()
+    assert not oro.recuperar(salida)
+    assert [p.name for p in tmp_path.iterdir()] == ["oro"]
+
+
+def test_comprobar_rechaza_un_conjunto_incompleto_o_mezclado(exportado, tmp_path, capsys):
+    orden = ["comprobar-oro", "--salida", str(tmp_path / "oro")]
+    for nombre in ("ciudad.json", "barrios.json", "meta.json"):
+        for alterar in (Path.unlink, lambda p: p.write_bytes(b"{}")):
+            shutil.rmtree(tmp_path / "oro", ignore_errors=True)
+            shutil.copytree(exportado, tmp_path / "oro")
+            assert cli.main(orden) == 0
+            alterar(tmp_path / "oro" / nombre)
+            assert cli.main(orden) == 1
+            assert "E_CONJUNTO" in capsys.readouterr().err
 
 
 # ---- contratos, catálogo y versión de proceso ---------------------------------------------------

@@ -8,8 +8,9 @@ además conoce las reglas de supresión, que son públicas (docs/decisiones.md D
    por debajo del mínimo y otra por encima.
 3. Usa que una vivienda tiene entre 1 y MAX_PLAZAS plazas.
 4. Acota la celda «sin barrio» con el porcentaje redondeado de viviendas con barrio.
-5. Cuadra el stock de dos meses seguidos con altas, bajas y ausencias, suponiendo que no hay más
-   movimientos.
+5. Cuenta observaciones para saber qué movimientos no pueden haber ocurrido todavía.
+6. Cuadra el stock de dos meses seguidos con altas, bajas y ausencias. Si queda una sola incógnita la
+   da por despejada, aunque haya otros movimientos que no se publican.
 
 `atacar` devuelve el rango que consigue para cada celda suprimida. Es una comprobación de lo que
 afirma D9, no una prueba de seguridad general: no usa datos externos ni ediciones anteriores.
@@ -111,17 +112,40 @@ def _atacar_grupo(
     return hallazgos
 
 
-def _atacar_movimientos(meses: list[dict]) -> list[Hallazgo]:
-    """stock anterior + altas - bajas - ausentes nuevos = stock, para cada par de meses con dato.
+def _imposibles(meses: list[dict], n_ausencias: int) -> set[tuple[str, str]]:
+    """Movimientos que valen 0 solo por el calendario, contando observaciones como lo haría un lector."""
+    res, final, n = set(), sum(m["dias_observados"] for m in meses), 0
+    for m in meses:
+        if m["estado"] != "con_dato":
+            continue
+        # Nada puede aparecer ni faltar antes de la observación 2.
+        primera, n = max(n + 1, 2), n + m["dias_observados"]
+        posibles = {
+            "altas_observadas": primera <= n,
+            "bajas_inferidas": primera <= n and primera + n_ausencias - 1 <= final,
+            # Sin resolver: empezó como tarde en la última del mes y aún no ha podido confirmarse.
+            "ausentes_provisionales": n >= 2 and n + n_ausencias - 1 > final,
+        }
+        res |= {(m["mes"], medida) for medida, posible in posibles.items() if not posible}
+    return res
 
-    Con una sola incógnita, se despeja. Con varias del mismo signo solo se conoce su suma. Con
-    signos distintos no hay cota: se pueden aumentar las dos a la vez.
+
+def _atacar_movimientos(meses: list[dict], n_ausencias: int) -> list[Hallazgo]:
+    """stock anterior + altas - bajas - ausentes nuevos + otros = stock, para cada par de meses con dato.
+
+    «Otros» (reapariciones, vueltas de una ausencia, cambios de tipo o municipio) no se publica y puede
+    tener cualquier signo, así que con dos incógnitas o más no se deduce nada: suponer que es 0 daría
+    valores falsos. Con una sola sí se da por despejada, porque casi siempre «otros» es 0 o casi.
     """
-    conocidas: dict[tuple[str, str], int] = {}
+    conocidas = dict.fromkeys(_imposibles(meses, n_ausencias), 0)
     hallazgos: dict[tuple[str, str], Hallazgo] = {}
+    for m in meses:
+        for medida in ("viviendas", "altas_observadas", "bajas_inferidas", "ausentes_provisionales"):
+            if m[medida]["estado"] == "suprimido":
+                clave = (m["mes"], medida)
+                hallazgos[clave] = Hallazgo("ciudad", m["mes"], "total", medida, 0, conocidas.get(clave))
     con_dato = [m for m in meses if m["estado"] == "con_dato"]
-    for _ in range(len(con_dato) + 1):  # lo despejado en un mes ayuda en el siguiente
-        previas = len(conocidas)
+    for _ in con_dato:  # lo despejado en un mes ayuda en el siguiente
         for anterior, actual in pairwise(con_dato):
             terminos = [
                 (anterior, "viviendas", 1),
@@ -131,39 +155,27 @@ def _atacar_movimientos(meses: list[dict]) -> list[Hallazgo]:
                 (actual, "ausentes_provisionales", -1),
                 (actual, "viviendas", -1),
             ]
-            saldo, incognitas = 0, {}
+            saldo, incognitas = 0, []
             for m, medida, signo in terminos:
                 clave = (m["mes"], medida)
                 publicado = 0 if m[medida]["estado"] == "no_aplica" else _valor(m[medida])
                 valor = conocidas.get(clave, publicado)
                 if valor is None:
-                    incognitas[clave] = signo
+                    incognitas.append((clave, signo))
                 else:
                     saldo += signo * valor
-            if not incognitas:
-                continue
-            signos = set(incognitas.values())
-            suma = -saldo * min(signos)  # lo que suman las incógnitas si todas llevan el mismo signo
-            for clave in incognitas:
-                if len(signos) == 2:
-                    h = Hallazgo("ciudad", clave[0], "total", clave[1], 0, None)
-                elif suma < 0:
-                    continue  # hubo otros movimientos: la hipótesis del atacante es falsa
-                else:
-                    h = Hallazgo("ciudad", clave[0], "total", clave[1], suma if len(incognitas) == 1 else 0, suma)
-                    if h.determinada:
-                        conocidas[clave] = suma
-                previo = hallazgos.get(clave)
-                if previo is None or (h.maximo is not None and (previo.maximo is None or h.maximo < previo.maximo)):
-                    hallazgos[clave] = h
-        if len(conocidas) == previas:
-            break
+            if len(incognitas) == 1:
+                clave, signo = incognitas[0]
+                valor = -saldo * signo
+                if valor >= 0:  # si sale negativo, «otros» no era 0
+                    conocidas[clave] = valor
+                    hallazgos[clave] = Hallazgo("ciudad", clave[0], "total", clave[1], valor, valor)
     return list(hallazgos.values())
 
 
-def atacar(ciudad: dict, barrios: dict, min_celda: int = 5) -> list[Hallazgo]:
+def atacar(ciudad: dict, barrios: dict, min_celda: int = 5, n_ausencias: int = 3) -> list[Hallazgo]:
     """Rango deducible de cada celda suprimida a partir solo de los ficheros publicados."""
-    hallazgos = _atacar_movimientos(ciudad["meses"])
+    hallazgos = _atacar_movimientos(ciudad["meses"], n_ausencias)
     por_mes = {m["mes"]: m for m in barrios["meses"]}
     ultimo_total = None
     for m in ciudad["meses"]:
@@ -195,5 +207,5 @@ def atacar(ciudad: dict, barrios: dict, min_celda: int = 5) -> list[Hallazgo]:
     return hallazgos
 
 
-def determinadas(ciudad: dict, barrios: dict, min_celda: int = 5) -> list[Hallazgo]:
-    return [h for h in atacar(ciudad, barrios, min_celda) if h.determinada]
+def determinadas(ciudad: dict, barrios: dict, min_celda: int = 5, n_ausencias: int = 3) -> list[Hallazgo]:
+    return [h for h in atacar(ciudad, barrios, min_celda, n_ausencias) if h.determinada]

@@ -124,6 +124,18 @@ def orden_exportar_oro(args: argparse.Namespace) -> int:
     return 0
 
 
+def orden_comprobar_oro(args: argparse.Namespace) -> int:
+    from cimiento import oro
+    from cimiento.errores import motivo
+
+    try:
+        oro.comprobar(args.salida)
+    except Exception as e:
+        print(motivo(e), file=sys.stderr)
+        return 1
+    return 0
+
+
 def construir_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="cimiento", description=__doc__)
     sub = ap.add_subparsers(dest="orden", required=True)
@@ -162,6 +174,10 @@ def construir_parser() -> argparse.ArgumentParser:
     p.add_argument("--datos", type=Path, required=True, help="ruta del repositorio privado de datos (solo lectura)")
     p.add_argument("--salida", type=Path, required=True, help="directorio de los JSON (solo para ellos)")
     p.set_defaults(func=orden_exportar_oro)
+
+    p = sub.add_parser("comprobar-oro", help="falla si los JSON exportados faltan o no son de la misma edición")
+    p.add_argument("--salida", type=Path, required=True, help="directorio de los JSON")
+    p.set_defaults(func=orden_comprobar_oro)
     return ap
 
 
