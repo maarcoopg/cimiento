@@ -1,0 +1,8 @@
+# Sin secretos: la salida es un fichero DuckDB local que se puede borrar y regenerar.
+cimiento:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: "{{ env_var('CIMIENTO_PLATA') }}"
+      threads: 4

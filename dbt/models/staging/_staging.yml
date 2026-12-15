@@ -1,0 +1,26 @@
+version: 2
+models:
+  - name: stg_capturas
+    description: Revisiones válidas del bronce (con manifiesto), con su momento de aceptación.
+    columns:
+      - {name: captura, data_tests: [unique, not_null]}
+      - {name: fecha, data_tests: [not_null]}
+      - {name: rev, data_tests: [not_null]}
+      - {name: aceptada_utc, data_tests: [not_null]}
+      - {name: filas, data_tests: [not_null]}
+      - {name: parquet_sha256, data_tests: [not_null]}
+  - name: stg_ejecuciones
+    description: Registro de ejecuciones de la captura (ops/pipeline_runs.jsonl).
+    columns:
+      - {name: fecha, data_tests: [not_null]}
+      - {name: estado, data_tests: [not_null]}
+  - name: stg_openrta
+    description: Filas del bronce de las capturas efectivas, normalizadas y con el hash de los atributos versionados.
+    data_tests:
+      - combinacion_unica: {arguments: {columnas: [captura, codigo]}}
+    columns:
+      - {name: codigo, data_tests: [not_null]}
+      - name: captura
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('stg_capturas'), field: captura}}

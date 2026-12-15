@@ -1,0 +1,31 @@
+# Capa plata (PLAN §2): observaciones válidas, versiones SCD2, bajas inferidas y eventos.
+# Uso (rutas absolutas): CIMIENTO_DATOS=<repo de datos> CIMIENTO_PLATA=<fichero .duckdb> \
+#      dbt build --project-dir dbt --profiles-dir dbt
+name: cimiento
+version: "0.1.0"
+config-version: 2
+profile: cimiento
+require-dbt-version: [">=1.12.0", "<2.0.0"]
+
+model-paths: [models]
+macro-paths: [macros]
+test-paths: [tests]
+clean-targets: [target, logs]
+
+flags:
+  send_anonymous_usage_stats: false
+
+vars:
+  # Baja inferida tras n_ausencias observaciones válidas consecutivas de ausencia; durante las
+  # `gracia` primeras el alojamiento está «ausente_provisional» (PLAN §2.2).
+  # Siempre n_ausencias = gracia + 1: con otro valor habría un tramo sin estado definido.
+  n_ausencias: 3
+  gracia: 2
+
+on-run-start:
+  - "{{ validar_parametros() }}"
+
+models:
+  cimiento:
+    # Tablas, no vistas sobre ficheros: cada ejecución fija lo que leyó del bronce.
+    +materialized: table
