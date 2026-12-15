@@ -14,8 +14,10 @@ RUN apt-get update \
 
 WORKDIR /app
 COPY pyproject.toml README.md ./
+COPY requirements ./requirements
+RUN pip install --require-hashes -r requirements/dev.lock
 COPY src ./src
-RUN pip install -e ".[dev]"
+RUN pip install --no-deps --no-build-isolation -e .
 COPY contracts ./contracts
 COPY config ./config
 COPY scripts ./scripts

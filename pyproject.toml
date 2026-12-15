@@ -23,6 +23,10 @@ dev = [
     "pre-commit==4.7.0",
 ]
 
+build = [
+    "setuptools==80.9.0",
+]
+
 [project.scripts]
 cimiento = "cimiento.cli:main"
 
