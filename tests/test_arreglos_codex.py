@@ -146,9 +146,21 @@ def test_mediana_con_una_observacion_por_fecha(datos):
     ejecutar(datos, generar_filas(celdas_con(vut=104)), DIA1.replace(hour=18))  # rev 1 del mismo día
     assert ejecutar(datos, generar_filas(celdas_con(vut=104)), DIA2)["estado"] == "sin_cambios"
     obs = Almacen(datos).observaciones_efectivas(7)
-    assert [(c.fecha, c.rev) for c in obs] == [("2026-12-14", 1), ("2026-12-14", 1)]
-    # Frente a la mediana (104), 92 es -11,5 %: cuarentena (con la rev 0 contada aparte sería 102).
-    assert ejecutar(datos, generar_filas(celdas_con(vut=92)), DIA3)["estado"] == "cuarentena"
+    # Cuenta la primera aceptada del día 14 (rev 0); el 15 repite la rev 1, que es la última captura.
+    assert [(c.fecha, c.rev) for c in obs] == [("2026-12-14", 0), ("2026-12-14", 1)]
+    # Frente a la mediana (102), 91 es -10,8 %: cuarentena.
+    assert ejecutar(datos, generar_filas(celdas_con(vut=91)), DIA3)["estado"] == "cuarentena"
+
+
+def test_supersede_explicito_sustituye_a_la_primera(datos):
+    ejecutar(datos, generar_filas(celdas_con(vut=100)), DIA1)
+    ejecutar(datos, generar_filas(celdas_con(vut=104)), DIA1.replace(hour=18))
+    alm = Almacen(datos)
+    assert [c.rev for c in alm.observaciones_efectivas(7)] == [0]
+    alm.registrar_ejecucion(
+        {"tipo": "supersede", "estado": "ok", "capture_date": "2026-12-14", "rev": 1, "inicio_utc": DIA2.isoformat()}
+    )
+    assert [c.rev for c in alm.observaciones_efectivas(7)] == [1]
 
 
 # ---- 11: la versión de procesamiento forma parte de la deduplicación -----------------------------
