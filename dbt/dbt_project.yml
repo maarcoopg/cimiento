@@ -1,4 +1,5 @@
-# Capa plata (PLAN §2): observaciones válidas, versiones SCD2, bajas inferidas y eventos.
+# Capa plata (PLAN §2): observaciones válidas, versiones SCD2, bajas inferidas y eventos; y capa
+# oro (modelos mart_*): agregados publicables, ya con supresión estadística.
 # Uso (rutas absolutas): CIMIENTO_DATOS=<repo de datos> CIMIENTO_PLATA=<fichero .duckdb> \
 #      dbt build --project-dir dbt --profiles-dir dbt
 name: cimiento
@@ -26,6 +27,11 @@ vars:
   municipio_capital: 6372
   tipo_vut: 46
   min_cobertura_barrio: 0.98
+  # Oro (docs/decisiones.md D9): una celda con menos viviendas que min_celda no se publica.
+  min_celda: 5
+  sin_barrio: sin-barrio
+  # Primer mes de la serie registral: el registro de VUT de Andalucía empieza en mayo de 2016.
+  inicio_registral: "2016-05-01"
 
 on-run-start:
   - "{{ validar_parametros() }}"
@@ -34,3 +40,6 @@ models:
   cimiento:
     # Tablas, no vistas sobre ficheros: cada ejecución fija lo que leyó del bronce.
     +materialized: table
+    oro:
+      # Lo que sale publicado: cambiar una columna o su tipo rompe el build.
+      +contract: {enforced: true}

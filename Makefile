@@ -4,9 +4,10 @@ DATOS ?= ../cimiento-datos
 # Salida de dbt, fuera del repo: se puede borrar y regenerar desde el bronce.
 PLATA ?= $(DATOS)/.staging/plata.duckdb
 DEMO ?= /tmp/cimiento-demo
+ORO ?= ../oro
 DBT = $(dir $(PY))dbt build --project-dir dbt --profiles-dir dbt
 
-.PHONY: instalar bloquear lint formato test captura plata plata-demo docker-test
+.PHONY: instalar bloquear lint formato test captura plata plata-demo oro oro-demo docker-test
 
 instalar:
 	python -m venv .venv
@@ -40,6 +41,15 @@ plata-demo:
 	rm -rf $(DEMO)
 	$(PY) -m tests.sinteticos $(DEMO)/datos
 	CIMIENTO_DATOS=$(abspath $(DEMO))/datos CIMIENTO_PLATA=$(abspath $(DEMO))/plata.duckdb $(DBT)
+
+# JSON publicables. Conserva los anteriores si falla algo.
+oro:
+	$(PY) -m cimiento exportar-oro --datos $(DATOS) --salida $(ORO)
+
+oro-demo:
+	rm -rf $(DEMO)
+	$(PY) -m tests.sinteticos --oro $(DEMO)/datos
+	$(PY) -m cimiento exportar-oro --datos $(DEMO)/datos --salida $(DEMO)/oro
 
 docker-test:
 	docker compose run --rm test

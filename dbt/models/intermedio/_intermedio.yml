@@ -55,3 +55,24 @@ models:
     columns:
       - {name: generacion, data_tests: [not_null]}
       - {name: num_version, data_tests: [not_null]}
+  # Preparación de la capa oro. Los recuentos no están suprimidos: privados, como toda la plata.
+  - name: meses
+    description: Un mes por fila, con la observación usada y lo que se puede saber de él.
+    columns:
+      - {name: mes, data_tests: [unique, not_null]}
+  - name: vut_mes
+    description: Viviendas de uso turístico de la capital en la última observación de cada mes, con barrio. Privado.
+    data_tests:
+      - combinacion_unica: {arguments: {columnas: [mes, codigo]}}
+  - name: celdas_barrio_mes
+    description: Recuentos sin suprimir por mes y barrio. Privado.
+    data_tests:
+      - combinacion_unica: {arguments: {columnas: [mes, barrio_id]}}
+  - name: supresion_barrio_mes
+    description: Umbral de supresión de cada mes. Privado.
+  - name: supresion_total_mes
+    description: Meses en los que tampoco se publica el total de ciudad. Privado.
+  - name: celdas_inscripcion_mes
+    description: Recuentos sin suprimir por mes de inscripción. Privado.
+  - name: movimientos_mes
+    description: Altas, bajas y ausencias sin suprimir, por mes. Privado.

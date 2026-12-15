@@ -43,6 +43,8 @@ def dbt(datos: Path, salida: Path, *args: str) -> subprocess.CompletedProcess:
         "DO_NOT_TRACK": "1",
         "PYTHONUTF8": "1",
     }
+    if (datos.parent / "carto").is_dir():  # cartografía sintética de la prueba, en vez de la del repo
+        env["CIMIENTO_CARTOGRAFIA"] = str(datos.parent / "carto")
     orden = [sys.executable, "-m", "dbt.cli.main", "--no-use-colors", "build", "--project-dir", "dbt"]
     return subprocess.run(
         [*orden, "--profiles-dir", "dbt", *args], cwd=RAIZ, env=env, capture_output=True, encoding="utf-8"

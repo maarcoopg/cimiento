@@ -66,9 +66,14 @@ def sha_codigo() -> str | None:
         return None
 
 
+# Última versión del paquete que cambió lo que la captura acepta o guarda en el bronce. Se sube a mano
+# solo en ese caso: una versión que toca otra capa no debe crear otra revisión de la misma fuente.
+VERSION_REGLAS = "0.3.0"
+
+
 def version_proceso(contrato: dict) -> str:
     """Lo que, si cambia, obliga a reevaluar una fuente ya vista (no basta el sha256)."""
-    return f"contrato-v{contrato['version']}+cimiento-{cimiento.__version__}"
+    return f"contrato-v{contrato['version']}+cimiento-{VERSION_REGLAS}"
 
 
 def _versiones(contrato: dict) -> dict:

@@ -415,10 +415,10 @@ def versiones(salida: Path) -> dict[str, list[int]]:
 def test_una_cartografia_nueva_no_reescribe_la_historia(datos, tmp_path, monkeypatch):
     comunes = (("H", zona(0, 100, 3)), ("I", zona(200, 300, 3)))
     c1 = crear_cartografia(
-        tmp_path / "c", ("A", zona(0, 100, 0)), ("B", zona(200, 300, 0)), ("C", zona(0, 200, 1)), *comunes
+        tmp_path / "carto", ("A", zona(0, 100, 0)), ("B", zona(200, 300, 0)), ("C", zona(0, 200, 1)), *comunes
     )
     c2 = crear_cartografia(
-        tmp_path / "c",
+        tmp_path / "carto",
         ("X", zona(0, 300, 0)),
         *(("C1", zona(0, 100, 1)), ("C2", zona(100, 200, 1))),
         *(("E", zona(0, 100, 2)), ("F", zona(100, 200, 2))),
@@ -463,16 +463,16 @@ def test_una_cartografia_nueva_no_reescribe_la_historia(datos, tmp_path, monkeyp
 
 def test_el_orden_no_depende_de_la_hora_ni_del_hash(datos, tmp_path):
     """Las dos cartografías se usan por primera vez en el mismo segundo y la nueva tiene el hash menor."""
-    c1 = crear_cartografia(tmp_path / "c", ("C", zona(0, 200, 0)))
+    c1 = crear_cartografia(tmp_path / "carto", ("C", zona(0, 200, 0)))
     c2 = next(
         c
         for i in range(99)
         if (c := crear_cartografia(tmp_path / f"c{i}", (f"N{i}", zona(0, 100, 0)), ("M", zona(100, 200, 0))))["version"]
         < c1["version"]
     )
-    shutil.copytree(Path(c2["directorio"]) / c2["version"], tmp_path / "c" / c2["version"])
+    shutil.copytree(Path(c2["directorio"]) / c2["version"], tmp_path / "carto" / c2["version"])
     c2["directorio"] = c1["directorio"]
-    manifiesto = tmp_path / "c" / c2["version"] / "manifest.json"
+    manifiesto = tmp_path / "carto" / c2["version"] / "manifest.json"
     m = json.loads(manifiesto.read_text(encoding="utf-8"))
     manifiesto.write_text(json.dumps(m | {"orden_activacion": 2}), encoding="utf-8")
 
