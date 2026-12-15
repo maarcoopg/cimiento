@@ -1,6 +1,6 @@
 -- Una fila por alojamiento y observación en la que aparece, con su generación y versión.
 -- Huecos e islas sobre el número de observación: los días desconocidos no cuentan ni rompen la racha.
-with presentes as (
+with recursive presentes as (
     select
         r.codigo, o.n, o.fecha, o.captura, r.hash_atributos,
         r.id_fuente, r.fecha_inscripcion, r.provincia_id, r.municipio_id
@@ -36,42 +36,87 @@ con_generacion as (
     from marcadas
 ),
 
--- Cambio de barrio respecto a la última vez que se le conocía uno. Solo se comparan asignaciones
--- hechas con la MISMA cartografía; si hay varias en común decide la más antigua, para que añadir una
--- cartografía no reescriba lo ya decidido. Sin barrio conocido (sin asignación, sin coordenada o
--- fuera de los polígonos) no hay cambio: se espera al siguiente dato.
+-- Cambio de barrio (docs/decisiones.md D8). De cada cartografía se recuerda el último barrio conocido
+-- del alojamiento; nunca se comparan barrios de cartografías distintas. Dos capturas las compara solo
+-- la cartografía más antigua que comparten, conozca o no el barrio: añadir otra no reescribe nada.
 asignadas as (
-    select * from {{ ref('asignacion_barrio') }} where estado = 'asignado'
+    select g.codigo, g.generacion, g.n, g.captura, a.orden_cartografia as orden, a.barrio_id
+    from con_generacion as g
+    inner join {{ ref('asignacion_barrio') }} as a on a.captura = g.captura and a.codigo = g.codigo
+    where a.estado = 'asignado'
 ),
 
-con_barrio as (
+-- Solo interesa quien aparece en más de un barrio de una misma cartografía: son muy pocos.
+conocidas as (
+    select *
+    from asignadas
+    where (codigo, generacion) in (
+        select (codigo, generacion) from asignadas
+        group by codigo, generacion, orden
+        having count(distinct barrio_id) > 1
+    )
+),
+
+capturas_comparables as (
+    select a.captura as captura_previa, b.captura, min(a.orden_cartografia) as orden
+    from {{ ref('stg_asignaciones') }} as a
+    inner join {{ ref('stg_asignaciones') }} as b on b.version_cartografia = a.version_cartografia
+    group by a.captura, b.captura
+),
+
+comparaciones as (
+    select
+        c.codigo,
+        c.generacion,
+        c.n,
+        c.orden,
+        max(p.n) as n_previo,
+        arg_max(p.barrio_id, p.n) <> c.barrio_id as difiere
+    from conocidas as c
+    inner join conocidas as p
+        on p.codigo = c.codigo and p.generacion = c.generacion and p.orden = c.orden and p.n < c.n
+    inner join capturas_comparables as k
+        on k.captura_previa = p.captura and k.captura = c.captura and k.orden = c.orden
+    group by c.codigo, c.generacion, c.n, c.orden, c.barrio_id
+),
+
+-- Presencias en las que alguna cartografía ve un cambio, en orden.
+posibles as (
     select
         codigo,
+        generacion,
         n,
-        captura,
-        lag(captura) over (partition by codigo, generacion order by n) as captura_previa
-    from con_generacion
-    where (captura, codigo) in (select (captura, codigo) from asignadas)
+        row_number() over (partition by codigo, generacion order by n) as paso
+    from comparaciones
+    group by codigo, generacion, n
+    having bool_or(difiere)
 ),
 
-cambios_barrio as (
-    select c.codigo, c.n
-    from con_barrio as c
-    inner join asignadas as a on a.captura = c.captura and a.codigo = c.codigo
-    inner join asignadas as b
-        on b.captura = c.captura_previa
-        and b.codigo = c.codigo
-        and b.version_cartografia = a.version_cartografia
-    where c.captura_previa <> c.captura
-    qualify
-        row_number() over (partition by c.codigo, c.n order by a.orden_cartografia) = 1
-        and a.barrio_id <> b.barrio_id
+-- Decide la cartografía más antigua cuyo recuerdo sea posterior al último cambio ya contado: un
+-- recuerdo anterior volvería a contar la misma mudanza.
+decisiones as (
+    select codigo, generacion, cast(0 as bigint) as paso, 0 as n, 0 as n_ultimo_cambio, false as cambia
+    from posibles
+    where paso = 1
+    union all
+    select
+        s.codigo,
+        s.generacion,
+        s.paso,
+        s.n,
+        case when coalesce(arg_min(c.difiere, c.orden), false) then s.n else d.n_ultimo_cambio end,
+        coalesce(arg_min(c.difiere, c.orden), false)
+    from decisiones as d
+    inner join posibles as s on s.codigo = d.codigo and s.generacion = d.generacion and s.paso = d.paso + 1
+    left join comparaciones as c
+        on c.codigo = s.codigo and c.generacion = s.generacion and c.n = s.n and c.n_previo >= d.n_ultimo_cambio
+    group by s.codigo, s.generacion, s.paso, s.n, d.n_ultimo_cambio
 ),
 
 con_cambios as (
-    select g.*, c.n is not null as cambia_barrio
+    select g.*, coalesce(d.cambia, false) as cambia_barrio
     from con_generacion as g
-    left join cambios_barrio as c on c.codigo = g.codigo and c.n = g.n
+    left join decisiones as d on d.codigo = g.codigo and d.n = g.n
 )
 
 select
