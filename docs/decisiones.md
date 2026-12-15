@@ -109,7 +109,7 @@ Las pruebas con fuentes malas (`tests/adversarial/`) encontraron cuatro fallos. 
 - **Calendario:** cada mes es su última observación válida, con su fecha, días observados y desconocidos, `provisional` (mes en curso según los datos, no según el reloj) y `parcial` (la historia empieza el 14/12/2026). Un mes sin observaciones sale `sin_dato`.
 - **Barrio del mes:** una sola cartografía por mes, la más reciente de la última captura asignada, y el último barrio conocido de cada vivienda hasta esa fecha. No se usa el barrio de `dim_alojamiento_version`, que puede venir de una cartografía o de un día posteriores.
 - **Bajas y revisiones:** una baja se fecha en la primera ausencia y se confirma dos observaciones después, así que puede aumentar las bajas de un mes ya publicado. `bajas_cerradas` indica que las ausencias del mes están resueltas. Aun así, liberar una cuarentena o sustituir una revisión (D5) puede cambiar cualquier mes. Las ausencias sin resolver no están ni en el stock ni en las bajas.
-- **Estados:** `publicado`, `suprimido`, `sin_dato` y `no_aplica` (un movimiento que aún no puede existir: una baja necesita tres observaciones desde el inicio del mes; un alta, dos desde el inicio de la historia). `no_aplica` depende del número de observaciones, nunca del recuento. Un valor que no se publica no tiene campo `valor`.
+- **Estados:** `publicado`, `suprimido`, `sin_dato` y `no_aplica` (un movimiento que aún no puede existir: un alta necesita dos observaciones desde el inicio de la historia; una baja, además, que su primera ausencia caiga en el mes y otras dos observaciones detrás). `no_aplica` depende del número de observaciones, nunca del recuento. Un valor que no se publica no tiene campo `valor`.
 
 ### Regla de supresión
 
@@ -117,12 +117,12 @@ Las pruebas con fuentes malas (`tests/adversarial/`) encontraron cuatro fallos. 
 - **Complementaria:** no se eligen celdas, se sube un umbral. Se suprimen todas las celdas con viviendas ≤ u, donde u es el menor valor ≥ 5 presente en la tabla tal que quedan al menos 3 celdas suprimidas, sus plazas no son todas iguales y cualquiera podría valer 0 aun sabiendo que es menor que la menor publicada. Es determinista. Al depender solo de los valores, intercambiar los de dos celdas suprimidas da exactamente la misma publicación: quien conoce la regla tampoco sabe cuál es la pequeña. Cuesta suprimir los empates.
 - Si ningún umbral sirve, se suprime toda la tabla y el total de ciudad. También si el total es menor que 5.
 - La serie registral suma el stock del último mes, así que usa la misma regla, con una celda más para las inscripciones sin fecha o fuera del rango.
-- **Movimientos:** altas − bajas − ausencias nuevas es la variación del stock, que se publica. Se suprimen las tres si las altas o la suma de bajas y ausencias son menores que 5; si no, bajas y ausencias juntas si alguna lo es. Nunca una sola.
+- **Movimientos:** la variación del stock, que se publica, es altas + reapariciones + entradas − bajas − salidas − variación de los ausentes (sin resolver y transitorios). Entradas y salidas son cambios de tipo o de municipio. El test `movimientos_cuadran` comprueba esa identidad contra la plata. Reapariciones, entradas, salidas y transitorios no se publican ni se marcan: casi siempre serían menores que 5. Como casi siempre son 0, la regla protege como si el resto cuadrara exactamente. Se suprimen las tres si las altas o la suma de bajas y ausencias son menores que 5; si no, bajas y ausencias juntas si alguna lo es. Nunca una sola. Si los ausentes del mes anterior siguen sin resolver y están suprimidos, se suprimen también todos los del mes.
 - La salida no dice si una supresión es primaria o complementaria, ni el umbral.
 
 ### Comprobación
 
-`cimiento.deduccion` recibe solo los JSON e intenta acotar cada valor suprimido con restas, plazas por vivienda, el porcentaje redondeado, la regla y el cuadre del stock entre meses. Si determina alguno, no se exporta. Las pruebas incluyen casos construidos que sí se despejan y recorren, con el SQL real, todas las tablas pequeñas para comprobar que conocer la regla no determina ninguna celda.
+`cimiento.deduccion` recibe solo los JSON e intenta acotar cada valor suprimido con restas, plazas por vivienda, el porcentaje redondeado, la regla, el calendario de observaciones (qué no puede haber ocurrido todavía) y el cuadre del stock entre meses. En el cuadre, una sola incógnita se da por despejada; con dos o más no se deduce nada, porque los movimientos no publicados pueden tener cualquier signo. Si determina alguno, no se exporta. Las pruebas incluyen casos construidos que sí se despejan y recorren, con el SQL real, todas las tablas pequeñas para comprobar que conocer la regla no determina ninguna celda.
 
 ### Qué se garantiza y qué no
 
@@ -132,13 +132,22 @@ Las pruebas con fuentes malas (`tests/adversarial/`) encontraron cuatro fallos. 
 
 - **Rangos:** solo se impide el valor exacto. Se sabe que una celda suprimida es menor que la menor publicada, y cuánto suman todas las suprimidas.
 - **Comparar meses:** si la celda complementaria de un mes se publica al siguiente y apenas ha cambiado, se le puede restar al grupo suprimido. Con una sola celda pequeña, eso la aproxima mucho. Un barrio que pasa de suprimido a publicado con 5 probablemente tenía 4.
-- **Comparar ediciones:** con una edición diaria, la diferencia entre dos días muestra movimientos de una sola vivienda: un barrio que sube en 1 vivienda y 6 plazas delata un alta de 6 plazas, y la serie registral, el mes de inscripción de la que desaparece. Ninguna supresión sobre una edición lo evita. Publicar solo meses cerrados, o una edición al mes, lo reduciría mucho.
+- **Comparar ediciones:** por eso la cadencia es mensual (abajo). Con una edición diaria, la diferencia entre dos días muestra movimientos de una sola vivienda: un barrio que sube en 1 vivienda y 6 plazas delata un alta de 6 plazas, y la serie registral, el mes de inscripción de la que desaparece. Ninguna supresión sobre una edición lo evita. Entre dos ediciones mensuales la comparación sigue siendo posible, pero junta los movimientos de todo un mes.
 - **Movimientos a partir de los barrios:** la variación de los barrios publicados pone un mínimo a las altas y bajas de ciudad suprimidas. En casos extremos, y suponiendo que nadie cambia de barrio ni de tipo, podría determinarlas.
+- **Movimientos no publicados:** cuando altas, bajas y stock están publicados, la diferencia que falta es el saldo de reapariciones, entradas, salidas y transitorios, aunque sea de una sola vivienda. Se conoce el saldo, no sus partes ni el barrio.
 - **Datos externos:** el registro es público. Quien descargue la fuente puede contar por sí mismo. La supresión evita que este producto señale viviendas concretas; no oculta lo que la Junta publica.
+
+### Cadencia de publicación (decidida el 15/12/2026)
+
+- Una edición al mes, con el mes cerrado: terminado y con `bajas_cerradas`.
+- Una única edición inicial provisional, para el lanzamiento, con el mes en curso marcado como `provisional`.
+- Nunca diaria. La captura y la construcción de la plata sí lo son; quien programe el despliegue (F7) debe aplicar esta cadencia, porque `exportar-oro` no la impone.
 
 ### Exportación
 
 - `python -m cimiento exportar-oro --datos <repo> --salida <directorio>` ejecuta `dbt build` en un temporal, compone los JSON solo desde los modelos `mart_*` y los valida contra `contracts/oro/v1/` (cada objeto cierra su lista de campos), la revisión de privacidad y el ataque. Si algo falla, la salida anterior no se toca.
-- El directorio se cambia entero con un cambio de nombre y se recupera si el proceso muere a medias. Mismos datos y mismo código, mismos bytes: no hay fecha de generación, y `meta.json` lleva la de los datos y la huella de los otros dos ficheros.
+- El directorio se cambia entero con dos cambios de nombre (la salida pasa a `.anterior` y la nueva ocupa su sitio). **Ventana que queda:** si el proceso muere justo entre los dos, la salida no existe hasta la siguiente ejecución de `exportar-oro`, que la devuelve a su sitio antes de construir nada, aunque después falle.
+- `meta.json` lleva el sha256 de los otros dos ficheros. Quien despliegue debe ejecutar antes `python -m cimiento comprobar-oro --salida <directorio>`, que falla si falta alguno o no son de la misma edición, y en ese caso no tocar lo desplegado.
+- Mismos datos y mismo código, mismos bytes: no hay fecha de generación, y `meta.json` lleva la de los datos.
 - **Contratos de dbt** obligatorios en toda la carpeta `oro`: cambiar una columna o su tipo rompe el build.
 - **`VERSION_REGLAS`:** `version_proceso` ya no usa la versión del paquete, sino la última que cambió las reglas de captura (0.3.0). Subir el paquete por otra capa no crea otra revisión del bronce. Quien cambie lo que la captura acepta o guarda tiene que subirla.

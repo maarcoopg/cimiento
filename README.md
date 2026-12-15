@@ -50,6 +50,7 @@ La capa oro se exporta a tres JSON para una web estática (`ciudad.json`, `barri
 
 ```bash
 .venv/bin/python -m cimiento exportar-oro --datos ../cimiento-datos --salida ../oro
+.venv/bin/python -m cimiento comprobar-oro --salida ../oro  # antes de desplegar: conjunto completo y coherente
 make oro-demo                                    # lo mismo con una historia sintética de cuatro meses
 ```
 
