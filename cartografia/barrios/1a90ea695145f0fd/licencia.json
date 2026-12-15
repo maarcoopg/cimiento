@@ -1,0 +1,24 @@
+{
+  "consultada_utc": "2026-12-15T14:46:45+00:00",
+  "url": "https://www.arcgis.com/sharing/rest/content/items/38827fc3eac142149801c2efa2a0bdf9?f=json",
+  "sha256_respuesta": "0a89ae8203d1de629c07ec139dda83048d64fe36183527c7c9f4af801e120a73",
+  "licencia_declarada": "Reconocimiento 4.0 Internacional (CC BY 4.0)",
+  "ficha": {
+    "id": "38827fc3eac142149801c2efa2a0bdf9",
+    "title": "Barrios",
+    "type": "Feature Service",
+    "owner": "Urbanismo",
+    "orgId": "hcmP7kr0Cx3AcTJk",
+    "url": "https://services1.arcgis.com/hcmP7kr0Cx3AcTJk/arcgis/rest/services/Barrios_de_Sevilla/FeatureServer",
+    "access": "public",
+    "created": 1415638032000,
+    "modified": 1718190840000,
+    "tags": [
+      "Barrios",
+      "Divisiones administrativas",
+      "ide.SEVILLA",
+      "Ayuntamiento Sevilla"
+    ],
+    "licenseInfo": "<font color='#0000ee'><u>Reconocimiento 4.0 Internacional (CC BY 4.0) </u></font>"
+  }
+}

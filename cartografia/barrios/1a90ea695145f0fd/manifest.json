@@ -1,0 +1,25 @@
+{
+  "version_cartografia": "1a90ea695145f0fd",
+  "fichero": "barrios.geojson",
+  "sha256": "1a90ea695145f0fdff5c7d132ee084de28bc1ff5bc0f37bafa29a93876c6b340",
+  "bytes": 351699,
+  "crs": "EPSG:25830",
+  "validacion": {
+    "poligonos": 110,
+    "barrios": 109,
+    "multiparte": [
+      "02-villegas"
+    ],
+    "solape_maximo_m2": 0.0
+  },
+  "fuente": "IDE.SEVILLA, capa «Barrios» (Gerencia de Urbanismo, Ayuntamiento de Sevilla)",
+  "url": "https://services1.arcgis.com/hcmP7kr0Cx3AcTJk/arcgis/rest/services/Barrios_de_Sevilla/FeatureServer/0/query?where=1%3D1&outFields=Barrio,DISTRITO,DISTRITO_N&outSR=25830&f=geojson",
+  "url_ficha": "https://www.arcgis.com/sharing/rest/content/items/38827fc3eac142149801c2efa2a0bdf9?f=json",
+  "descargada_utc": "2026-12-15T14:46:45+00:00",
+  "datos_editados_utc": "2024-06-12T11:12:31.114000+00:00",
+  "sha256_respuesta": "d8930b1f56b726d884693687edf935ad6fe9ef67e6878c5bbffa554df2d7aa1a",
+  "licencia": "CC BY 4.0",
+  "licencia_url": "https://creativecommons.org/licenses/by/4.0/deed.es",
+  "atribucion": "Barrios de Sevilla: IDE.SEVILLA, Gerencia de Urbanismo, Ayuntamiento de Sevilla, CC BY 4.0. Datos transformados.",
+  "transformaciones": "coordenadas redondeadas al milímetro, orden y anillos normalizados, campos renombrados"
+}

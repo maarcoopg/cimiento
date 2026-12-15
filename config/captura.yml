@@ -30,7 +30,28 @@ fuente:
     - datos.juntadeandalucia.es
     - www.juntadeandalucia.es
   max_saltos: 5
+  # Diferencia relativa admitida entre el recuento de la API y las filas del fichero. La API va por
+  # delante del fichero (15/12/2026: 179.282 frente a 179.273, un 0,005 %). Por encima, solo aviso.
+  recuento_tolerancia: 0.001
 
 descarga:
   reintentos: 3
   espera_s: 20
+
+barrios:
+  # Cartografía vigente: cartografia/barrios/<version>/. Cambiarla es una decisión revisada: se
+  # descarga con `python -m cimiento descargar-barrios` y se fija aquí a mano. La siguiente captura
+  # recalcula las asignaciones de todas las capturas que sigan en la rama geo.
+  version: "1a90ea695145f0fd"
+  directorio: cartografia/barrios
+  # Validación de la capa.
+  poligonos: 110
+  multiparte: [02-villegas]        # barrios en varias piezas, revisados (dos polígonos, mismo distrito)
+  solape_max_m2: 1.0
+  rango_x: [225000, 255000]        # entorno de Sevilla en EPSG:25830
+  rango_y: [4128000, 4153000]
+  origen:
+    url_capa: https://services1.arcgis.com/hcmP7kr0Cx3AcTJk/arcgis/rest/services/Barrios_de_Sevilla/FeatureServer/0
+    url_ficha: https://www.arcgis.com/sharing/rest/content/items/38827fc3eac142149801c2efa2a0bdf9?f=json
+    hosts_permitidos: [services1.arcgis.com, www.arcgis.com]
+    atribucion: "Barrios de Sevilla: IDE.SEVILLA, Gerencia de Urbanismo, Ayuntamiento de Sevilla, CC BY 4.0. Datos transformados."
