@@ -1,4 +1,4 @@
-# Atajos. En Windows sin make, ejecutar las órdenes equivalentes a mano.
+# Atajos. Sin make, ejecutar las órdenes equivalentes a mano; la demo es `python scripts/demo.py`.
 PY ?= .venv/bin/python
 DATOS ?= ../cimiento-datos
 # Salida de dbt, fuera del repo: se puede borrar y regenerar desde el bronce.
@@ -7,18 +7,18 @@ DEMO ?= /tmp/cimiento-demo
 ORO ?= ../oro
 DBT = $(dir $(PY))dbt build --project-dir dbt --profiles-dir dbt
 
-.PHONY: instalar bloquear lint formato test captura plata plata-demo oro oro-demo docker-test
+.PHONY: instalar bloquear lint formato test captura plata plata-demo oro oro-demo demo docker-test
 
 instalar:
 	python -m venv .venv
 	$(PY) -m pip install --require-hashes -r requirements/dev.lock
 	$(PY) -m pip install --no-deps --no-build-isolation -e .
+	$(PY) -m pre_commit install
 
 bloquear:
 	uv pip compile pyproject.toml --extra build --generate-hashes --python-version 3.13 --universal -o requirements/captura.lock
 	uv pip compile pyproject.toml --extra modelado --extra build -c requirements/dev.lock --generate-hashes --python-version 3.13 --universal -o requirements/modelado.lock
 	uv pip compile pyproject.toml --extra dev --extra modelado --extra build --generate-hashes --python-version 3.13 --universal -o requirements/dev.lock
-	$(PY) -m pre_commit install
 
 lint:
 	$(PY) -m ruff check .
@@ -51,6 +51,10 @@ oro-demo:
 	rm -rf $(DEMO)
 	$(PY) -m tests.sinteticos --oro $(DEMO)/datos
 	$(PY) -m cimiento exportar-oro --datos $(DEMO)/datos --salida $(DEMO)/oro
+
+# Todo el recorrido con datos sintéticos, web incluida. Crea su propio entorno en .demo/.
+demo:
+	python3 scripts/demo.py
 
 docker-test:
 	docker compose run --rm test

@@ -12,7 +12,8 @@ npm run build      # dist/: solo acepta datos publicados; falla si se cuela algo
 ```
 
 Con datos de ejemplo se elige la situación con `?caso=`: `lanzamiento` (por defecto), `meses`, `viejo`, `corrupto`,
-`mezclado`, `ausente` o `sin-estado`.
+`mezclado`, `ausente` o `sin-estado`. `python scripts/demo.py`, desde la raíz, añade `demo`: los ficheros recién generados por
+la tubería.
 
 - **Origen de los datos:** `VITE_DATOS_URL` al construir. Si cambia, hay que cambiar `connect-src` en `netlify.toml`.
 - **Antes de pintar:** cada fichero se valida (`src/contrato.ts`) y `ciudad.json` y `barrios.json` deben coincidir con las
