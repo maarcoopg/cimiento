@@ -150,6 +150,10 @@ def capturar(
 
             extra = (consultas or _consultas_reales)()
             registro["fecha_fuente"] = extra.get("fecha_fuente")
+            if extra and extra.get("fecha_fuente") is None:
+                registro["avisos"].append("transporte: la API no devolvió lastUpdateData (fecha_fuente nula)")
+            if extra and extra.get("recuento_api") is None:
+                registro["avisos"].append("transporte: la API no devolvió el recuento de control")
 
             # 3. Carga, filtro y lista blanca
             con = duckdb.connect()
