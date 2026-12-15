@@ -1,0 +1,105 @@
+version: 2
+# Única capa publicable. Contratos obligatorios (dbt_project.yml) y ninguna columna por alojamiento.
+# Un valor nulo siempre va acompañado de su estado: «suprimido» no es «sin_dato».
+models:
+  - name: mart_barrio_mes
+    description: >
+      Viviendas de uso turístico de la capital y sus plazas por barrio y mes, en la última observación
+      válida del mes, con supresión. Las altas y bajas no se publican por barrio.
+    data_tests:
+      - combinacion_unica: {arguments: {columnas: [mes, barrio_id]}}
+    columns:
+      - {name: mes, data_type: date, constraints: [{type: not_null}]}
+      - name: fecha_observacion
+        description: Observación usada. Nula si el mes no tiene ninguna.
+        data_type: date
+      - {name: dias_observados, data_type: integer, constraints: [{type: not_null}]}
+      - {name: dias_desconocidos, data_type: integer, constraints: [{type: not_null}]}
+      - {name: es_provisional, description: Mes en curso., data_type: boolean, constraints: [{type: not_null}]}
+      - name: es_parcial
+        description: Mes en el que empieza la historia, ya comenzado.
+        data_type: boolean
+        constraints: [{type: not_null}]
+      - {name: version_cartografia, data_type: varchar, constraints: [{type: not_null}]}
+      - {name: barrio_id, data_type: varchar, constraints: [{type: not_null}]}
+      - {name: barrio, data_type: varchar, constraints: [{type: not_null}]}
+      - {name: distrito, data_type: varchar}
+      - name: estado
+        data_type: varchar
+        constraints: [{type: not_null}]
+        data_tests:
+          - accepted_values: {arguments: {values: [publicado, suprimido, sin_dato]}}
+      - name: viviendas
+        data_type: integer
+        data_tests:
+          - not_null: {config: {where: estado = 'publicado'}}
+      - name: plazas
+        data_type: integer
+        data_tests:
+          - not_null: {config: {where: estado = 'publicado'}}
+
+  - name: mart_ciudad_mes
+    description: >
+      Total de la capital por mes. Las bajas inferidas se fechan en la primera ausencia, así que
+      pueden aumentar un mes ya publicado hasta que `bajas_cerradas` es cierto.
+    columns:
+      - {name: mes, data_type: date, constraints: [{type: not_null}], data_tests: [unique]}
+      - {name: fecha_observacion, data_type: date}
+      - {name: dias_observados, data_type: integer, constraints: [{type: not_null}]}
+      - {name: dias_desconocidos, data_type: integer, constraints: [{type: not_null}]}
+      - {name: es_provisional, data_type: boolean, constraints: [{type: not_null}]}
+      - {name: es_parcial, data_type: boolean, constraints: [{type: not_null}]}
+      - name: bajas_cerradas
+        description: Hay observaciones posteriores suficientes para resolver todas las ausencias del mes.
+        data_type: boolean
+        constraints: [{type: not_null}]
+      - {name: version_cartografia, data_type: varchar}
+      - name: estado_stock
+        data_type: varchar
+        constraints: [{type: not_null}]
+        data_tests:
+          - accepted_values: {arguments: {values: [publicado, suprimido, sin_dato]}}
+      - {name: viviendas, data_type: integer}
+      - {name: plazas, data_type: integer}
+      - name: estado_con_barrio
+        data_type: varchar
+        constraints: [{type: not_null}]
+        data_tests:
+          - accepted_values: {arguments: {values: [publicado, suprimido, sin_dato]}}
+      - {name: pct_con_barrio, data_type: "decimal(4, 1)"}
+      - name: estado_altas
+        data_type: varchar
+        constraints: [{type: not_null}]
+        data_tests:
+          - accepted_values: {arguments: {values: [publicado, suprimido, sin_dato, no_aplica]}}
+      - {name: altas_observadas, data_type: integer}
+      - name: estado_bajas
+        data_type: varchar
+        constraints: [{type: not_null}]
+        data_tests:
+          - accepted_values: {arguments: {values: [publicado, suprimido, sin_dato, no_aplica]}}
+      - {name: bajas_inferidas, data_type: integer}
+      - name: estado_ausentes
+        data_type: varchar
+        constraints: [{type: not_null}]
+        data_tests:
+          - accepted_values: {arguments: {values: [publicado, suprimido, sin_dato, no_aplica]}}
+      - name: ausentes_provisionales
+        description: Ausentes sin resolver. No cuentan en el stock ni en las bajas.
+        data_type: integer
+
+  - name: mart_inscripcion_mes
+    description: >
+      Serie registral: viviendas presentes en la última observación por mes de inscripción. Solo
+      supervivientes (sesgo de supervivencia). Nunca se suma a las altas observadas.
+    columns:
+      - name: mes_inscripcion
+        description: Nulo, inscripciones sin fecha o fuera del rango de la serie.
+        data_type: date
+        data_tests: [unique]
+      - name: estado
+        data_type: varchar
+        constraints: [{type: not_null}]
+        data_tests:
+          - accepted_values: {arguments: {values: [publicado, suprimido]}}
+      - {name: inscripciones, data_type: integer}

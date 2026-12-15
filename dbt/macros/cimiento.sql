@@ -35,3 +35,80 @@ sha256(cast(to_json([{% for c in columnas %}cast({{ c }} as varchar){{ ', ' if n
   {%- endif -%}
   select 1
 {%- endmacro -%}
+
+{#- Cartografías versionadas (públicas, en este repo). La ruta por defecto es relativa a la raíz del
+    repo, desde donde se ejecuta dbt; si no existe, falla el test barrios_en_catalogo. -#}
+{%- macro raiz_cartografia() -%}
+{{ env_var('CIMIENTO_CARTOGRAFIA', 'cartografia/barrios') | replace('\\', '/') | replace("'", "''") }}
+{%- endmacro -%}
+
+{#-
+  Supresión estadística por umbral (docs/decisiones.md D9). Para cada grupo de celdas que suman un
+  total publicado devuelve `umbral`: se suprimen las celdas con viviendas <= umbral.
+    - nulo: todas tienen al menos `min_celda` viviendas y no se suprime nada;
+    - en otro caso, el menor valor >= min_celda (la celda complementaria) tal que, entre las suprimidas,
+      a) hay al menos 3 celdas, b) sus plazas no son todas iguales, y c) cualquiera podría valer 0
+      aunque el atacante sepa que todas son menores que la menor publicada;
+    - 2147483647 sin ningún umbral válido: se suprime todo y `total_suprimible` es cierto.
+  Es un umbral y no una elección de celdas a propósito: depende solo de los valores, no de a qué
+  barrio pertenecen, así que conocer la regla no dice cuál es la celda pequeña.
+-#}
+{%- macro umbral_supresion(relacion, grupo, plazas=none) -%}
+with celdas as (
+    select {{ grupo }} as grupo, viviendas, {{ plazas or 'null' }} as plazas from {{ relacion }}
+),
+
+candidatos as (
+    select distinct grupo, viviendas as umbral from celdas where viviendas >= {{ var('min_celda') }}
+),
+
+evaluados as (
+    select
+        k.grupo,
+        k.umbral,
+        count(*) filter (where c.viviendas <= k.umbral) as celdas,
+        sum(c.viviendas) filter (where c.viviendas <= k.umbral) as suma,
+        min(c.viviendas) filter (where c.viviendas > k.umbral) as menor_publicada,
+        count(distinct c.plazas) filter (where c.viviendas <= k.umbral) as plazas_distintas
+    from candidatos as k
+    inner join celdas as c on c.grupo = k.grupo
+    group by k.grupo, k.umbral
+),
+
+validos as (
+    select grupo, min(umbral) as umbral
+    from evaluados
+    where
+        celdas >= 3
+        {%- if plazas %}
+        and plazas_distintas >= 2
+        {%- endif %}
+        and (menor_publicada is null or suma <= (celdas - 1) * (menor_publicada - 1))
+    group by grupo
+)
+
+select
+    g.grupo,
+    case when g.pequenas > 0 then cast(coalesce(v.umbral, 2147483647) as integer) end as umbral,
+    g.total < {{ var('min_celda') }} or (g.pequenas > 0 and v.umbral is null) as total_suprimible
+from (
+    select grupo, count(*) filter (where viviendas < {{ var('min_celda') }}) as pequenas, sum(viviendas) as total
+    from celdas
+    group by grupo
+) as g
+left join validos as v on v.grupo = g.grupo
+{%- endmacro -%}
+
+{#-
+  Movimientos de la ciudad (D9). Entre dos meses, altas - bajas - ausentes = variación del stock, que
+  se publica; por eso nunca se suprime uno solo. Bajas y ausentes nulos: no pueden existir todavía.
+    - todo: altas < mínimo o salidas (bajas + ausentes) < mínimo. Solo se conoce una diferencia.
+    - salidas: si no, bajas y ausentes juntos si alguno es < mínimo. Solo se conoce su suma, >= mínimo.
+-#}
+{%- macro oculta_movimientos(altas, bajas, ausentes) -%}
+({{ altas }} < {{ var('min_celda') }} or coalesce({{ bajas }}, 0) + coalesce({{ ausentes }}, 0) < {{ var('min_celda') }})
+{%- endmacro -%}
+
+{%- macro oculta_salidas(bajas, ausentes) -%}
+(least({{ bajas }}, {{ ausentes }}) < {{ var('min_celda') }})
+{%- endmacro -%}

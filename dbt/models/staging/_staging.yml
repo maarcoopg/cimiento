@@ -34,3 +34,11 @@ models:
         data_tests:
           - not_null
           - relationships: {arguments: {to: ref('stg_capturas'), field: captura}}
+  - name: stg_barrios
+    description: Catálogo público de barrios por versión de cartografía. Sin geometría.
+    data_tests:
+      - combinacion_unica: {arguments: {columnas: [version_cartografia, barrio_id]}}
+    columns:
+      - {name: version_cartografia, data_tests: [not_null]}
+      - {name: barrio_id, data_tests: [not_null]}
+      - {name: barrio, data_tests: [not_null]}
