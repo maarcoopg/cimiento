@@ -30,4 +30,22 @@ Registro breve de decisiones (estilo ADR). Cada entrada: contexto, decisión, co
   - Desviación respecto al plan: una celda desaparecida solo cuenta si su mediana era ≥ 5; con celdas de 1-2 establecimientos, el cierre de uno pondría la captura en cuarentena cada pocos días.
   - Pendiente: la liberación de cuarentenas (manual o automática al confirmarse el nivel en dos capturas, PLAN §3.1.5). Hasta entonces, un cambio real y brusco dejaría las capturas siguientes en cuarentena hasta revisarlo a mano.
 - **Privacidad:** si el Parquet del bronce contiene columnas fuera de la lista blanca o valores con forma de correo o teléfono, la ejecución falla sin guardar nada. El registro de ejecución se revisa antes de escribirse (sin correos, teléfonos, códigos de registro ni coordenadas); si algo se cuela, se sustituye por un registro mínimo redactado.
-- **Coordenadas:** solo de capturas válidas, nunca en el árbol de la rama principal (se escriben en un temporal y van directas a la rama `geo`).
+- **Coordenadas:** nunca en el árbol de la rama principal (se escriben en un temporal y van directas a la rama `geo`). Se guardan también las de capturas en cuarentena, para poder liberarlas sin perderlas. Caducan por fecha (90 días) en cada ejecución.
+
+## D4. Revisión de Codex sobre F2 (15/12/2026)
+
+Aplicado en la rama `f2-arreglos-codex`:
+
+- El workflow ejecuta un commit fijado en `codigo.ref` del repo de datos, nunca `main` mutable; dependencias desde un fichero de bloqueo con hashes (`requirements/*.lock`, `--require-hashes`) y el paquete con `--no-deps`.
+- Registro único y saneado (el mismo en disco y en consola), con códigos de error propios; nunca se copia `str(e)` de una excepción ajena. Metadatos de la fuente validados (ETag, host de la URL, fechas) y prueba de PII sobre el manifiesto completo antes de promover.
+- Push atómico de `main` y `geo` con `--force-with-lease` sobre el SHA remoto observado; reparación de `geo` si le falta la última captura válida y la fuente es la misma.
+- Una fuente que repite una cuarentena sigue en cuarentena; liberación explícita con `liberar-cuarentena`, que deja rastro.
+- Mediana de cobertura sobre una observación efectiva por fecha (últimas 7 fechas); la deduplicación incluye la versión de procesamiento.
+- Coordenadas con conversión, finitud y rango validados; más del 15 % de nulas manda a cuarentena.
+
+**No aplicado: seudonimizar `registration_code`.** Decisión razonada:
+
+- El código es público en la propia fuente (es el número de inscripción que el registro publica); seudonimizarlo no protege nada frente a quien tenga acceso a la fuente.
+- Solo vive en el repo privado de datos; nunca en registros, en el repo de código ni en lo publicable (hay pruebas que lo comprueban).
+- Es la identidad del SCD2 (PLAN §2.1): hace falta en claro para detectar reutilizaciones, contrastarlo con `id` y depurar casos con la fuente. Una seudonimización con clave añadiría un secreto que gestionar sin reducir el riesgo real.
+- Se revisará si algún día los datos de bronce salen del repo privado.

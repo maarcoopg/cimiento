@@ -6,7 +6,8 @@ name: captura-diaria
 
 on:
   schedule:
-    # 14:00 UTC. La fuente regenera el fichero hacia las 12:20 UTC (observado el 14/12/2026).
+    # 14:00 UTC. La fuente regenera el fichero hacia las 12:20 UTC (observado el 14/12/2026),
+    # aunque no todos los días cambia su contenido.
     - cron: "0 14 * * *"
   workflow_dispatch:
 
@@ -29,11 +30,21 @@ jobs:
           path: datos
           fetch-depth: 1
 
-      - name: Código público (rama main)
+      # Nunca se ejecuta `main` mutable del código: solo el commit revisado que fija codigo.ref.
+      - name: Leer la versión revisada del código (codigo.ref)
+        id: ref
+        run: |
+          sha="$(tr -d '[:space:]' < datos/codigo.ref)"
+          if ! printf '%s' "$sha" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::codigo.ref debe contener un SHA de 40 caracteres hexadecimales"; exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Código público en ese commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: maarcoopg/cimiento
-          ref: main
+          ref: ${{ steps.ref.outputs.sha }}
           path: codigo
           persist-credentials: false
 
@@ -41,21 +52,26 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Instalar (versiones fijadas en pyproject.toml)
-        run: python -m pip install -e ./codigo
+      - name: Instalar (dependencias con hashes; el paquete sin dependencias)
+        run: |
+          python -m pip install --require-hashes -r codigo/requirements/captura.lock
+          python -m pip install --no-deps --no-build-isolation -e ./codigo
 
       - name: Traer la rama geo
+        id: geo
         working-directory: datos
-        # Si la rama existe y no se puede traer, se aborta: seguir crearía una rama geo
-        # nueva con una sola captura y el force-push borraría las anteriores.
+        # Se anota el SHA remoto observado para el push con --force-with-lease. Si la rama existe
+        # y no se puede traer, se aborta: seguir crearía una rama geo nueva sin las anteriores.
         run: |
           set +e
-          git ls-remote --exit-code --heads origin geo > /dev/null
+          remoto="$(git ls-remote --exit-code --heads origin geo)"
           rc=$?
           set -e
           if [ "$rc" -eq 0 ]; then
+            echo "remoto=$(printf '%s' "$remoto" | cut -f1)" >> "$GITHUB_OUTPUT"
             git fetch --depth=1 origin '+refs/heads/geo:refs/heads/geo'
           elif [ "$rc" -eq 2 ]; then
+            echo "remoto=" >> "$GITHUB_OUTPUT"
             echo "La rama geo aún no existe; se creará."
           else
             echo "::error::No se pudo consultar la rama geo (código $rc)"; exit 1
@@ -72,19 +88,26 @@ jobs:
         # También si la captura falla: el registro de la ejecución (ops/) debe quedar.
         if: always() && steps.captura.outcome != 'skipped'
         working-directory: datos
+        env:
+          GEO_REMOTO: ${{ steps.geo.outputs.remoto }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           if git diff --cached --quiet; then
-            echo "Nada que guardar."
+            echo "Nada nuevo en main."
           else
             git commit -q -m "captura $(date -u +%F) (ejecución ${{ github.run_id }})"
-            git push origin HEAD:main
           fi
+          # Un único push atómico: main avanza (sin forzar) y geo se reemplaza solo si en el remoto
+          # sigue el commit que se leyó al empezar; si algo no cuadra, no se actualiza ninguna.
+          refs=("HEAD:refs/heads/main")
+          lease=()
           if git rev-parse --verify --quiet refs/heads/geo > /dev/null; then
-            git push --force origin geo
+            refs+=("refs/heads/geo:refs/heads/geo")
+            lease=("--force-with-lease=refs/heads/geo:${GEO_REMOTO}")
           fi
+          git push --atomic "${lease[@]}" origin "${refs[@]}"
 
       - name: Resultado
         run: |
