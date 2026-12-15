@@ -1,6 +1,6 @@
 # Plantilla del repositorio privado de datos (`cimiento-datos`)
 
-Estos ficheros no se usan en el repo de código: se copian al repositorio **privado** de datos, donde vive la captura diaria (decisión D2 en `docs/decisiones.md`).
+Estos ficheros no se usan en el repo de código: se copian al repositorio **privado** de datos, donde vive la tubería diaria (decisiones D2 y D10 en `docs/decisiones.md`). La operación del día a día está en `docs/operacion.md`.
 
 | Fichero | Destino en `cimiento-datos` |
 |---|---|
@@ -16,6 +16,9 @@ bronze/openrta/capture_date=AAAA-MM-DD/rev=NN/{openrta.parquet, manifest.json}  
 quarantine/openrta/capture_date=AAAA-MM-DD/rev=NN/{openrta.parquet, manifest.json}   capturas apartadas, con motivos
 asignacion_barrio/capture_date=AAAA-MM-DD/rev=NN/cartografia=<version>/{asignacion.parquet, manifest.json}   código, barrio y estado (inmutable)
 ops/pipeline_runs.jsonl        una línea por ejecución (estado, recuentos, hashes, versiones; sin filas)
+ops/calidad.jsonl              una línea por `dbt build`: tests pasados, avisos y fallos
+ops/ediciones.jsonl            ediciones del oro generadas, con su motivo si se rehicieron
+ediciones/mes=AAAA-MM/rev=NN/{ciudad,barrios,meta}.json   ediciones del oro (inmutables)
 rama geo (huérfana)            geo/capture_date=.../rev=NN/geo.parquet: coordenadas, últimas 90 capturas
 ```
 
@@ -42,6 +45,7 @@ Crea una revisión válida nueva con `liberada_de` y el motivo, deja la cuarente
 3. Subir el repo local ya inicializado: `git remote add origin <url>`, `git push -u origin main` y `git push origin geo`.
 4. Comprobar en *Settings > Actions > General* que los workflows pueden usar el `GITHUB_TOKEN` con escritura (el workflow pide `contents: write`).
 5. Lanzar una vez a mano (*Actions > captura-diaria > Run workflow*) y revisar `ops/pipeline_runs.jsonl`.
+6. Para publicar, dar de alta la clave `CIMIENTO_PUBLICO_CLAVE` (`docs/operacion.md`). Sin ella, todo lo demás funciona.
 
 ## Qué código se ejecuta (`codigo.ref`)
 
@@ -54,7 +58,9 @@ git -C ../cimiento rev-parse origin/main > codigo.ref   # o copiar el SHA desde 
 git add codigo.ref && git commit -m "código: fijar <sha corto>" && git push
 ```
 
-Las dependencias se instalan desde `requirements/captura.lock` del propio commit, con `--require-hashes`. Si cambia el nombre del repo de código, actualizar `repository:` en el workflow.
+Si el cambio toca `captura.yml`, copiarlo en el mismo commit que `codigo.ref`.
+
+Las dependencias se instalan desde `requirements/captura.lock` y `requirements/modelado.lock` del propio commit, con `--require-hashes`. Si cambia el nombre del repo de código, actualizar `repository:` en el workflow.
 
 ## Códigos de salida
 

@@ -2,7 +2,7 @@
 
 Tubería de datos abiertos sobre las viviendas y alojamientos turísticos de la provincia de Sevilla. Toma cada día una foto completa del Registro de Turismo de Andalucía (OpenRTA), la valida contra un contrato de datos y la archiva de forma inmutable para construir, con el tiempo, una historia observada de altas, cambios y bajas inferidas.
 
-**Estado: en construcción (fase F6, capa oro).** Todavía no hay web. Lo que existe hoy:
+**Estado: en construcción (fase F7, producción).** Todavía no hay web. Lo que existe hoy:
 
 - `contracts/openrta.yml`: contrato de datos v1 (lista blanca de columnas, tipos, claves).
 - `docs/diccionario.md`: diccionario de datos de la fuente, perfilada el 14/12/2026.
@@ -11,7 +11,10 @@ Tubería de datos abiertos sobre las viviendas y alojamientos turísticos de la 
 - `dbt/`: capa plata con dbt y DuckDB: observación efectiva por fecha, versiones SCD2, bajas inferidas, reapariciones y estado actual, reconstruibles desde el bronce.
 - `dbt/models/oro/` y `contracts/oro/v1/`: agregados publicables por barrio y mes y de ciudad, con supresión estadística, contratos de modelo y esquemas JSON. Un ataque de deducción automático impide exportar si puede despejar un valor suprimido (alcance y límites en `docs/decisiones.md`, D9).
 - `cartografia/barrios/`: capa oficial de barrios de Sevilla, versionada por hash, con su manifiesto y su licencia. La captura asigna cada alojamiento de la capital a su barrio y guarda solo el resultado, nunca la ubicación.
-- `datos-plantilla/`: workflow programado que ejecuta la captura dentro del repositorio privado de datos.
+- `datos-plantilla/`: workflow programado que ejecuta la tubería dentro del repositorio privado de datos: captura, `dbt build`, edición mensual del oro y publicación.
+- `contracts/estado/v1/`: esquema de `estado.json`, el estado diario de la tubería, sin recuentos de alojamientos.
+- `.github/workflows/vigilancia.yml`: vigilancia independiente; abre un issue si la tubería lleva más de 36 h sin éxito y lo cierra al recuperarse.
+- `docs/operacion.md`: guía de operación (fallos, cuarentenas, correcciones, publicación).
 
 ## Fuente y licencia de los datos
 
