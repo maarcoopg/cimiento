@@ -62,22 +62,32 @@ def entorno() -> dict[str, str]:
 
 def ejecutar(nombre: str, *orden: str | Path, cwd: Path = RAIZ) -> str:
     """Ejecuta y guarda la salida en `.demo/registros/`; si falla, enseña el final."""
-    r = subprocess.run(
-        [str(o) for o in orden],
-        cwd=cwd,
-        env=entorno(),
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        stdin=subprocess.DEVNULL,
-        encoding="utf-8",
-        errors="replace",
-    )
     registro = REGISTROS / f"{nombre}.log"
-    registro.write_text(r.stdout, encoding="utf-8")
-    if r.returncode:
-        final = "\n".join(r.stdout.splitlines()[-25:])
-        raise Fallo(f"«{nombre}» ha terminado con error {r.returncode}. Registro completo: {registro}\n\n{final}")
-    return r.stdout
+    inicio = time.monotonic()
+    with open(registro, "wb") as salida:
+        proceso = subprocess.Popen(
+            [str(o) for o in orden],
+            cwd=cwd,
+            env=entorno(),
+            stdin=subprocess.DEVNULL,
+            stdout=salida,
+            stderr=subprocess.STDOUT,
+        )
+        try:
+            while True:
+                try:
+                    codigo = proceso.wait(timeout=30)
+                    break
+                except subprocess.TimeoutExpired:
+                    print(f"  sigue en marcha: {nombre}, {time.monotonic() - inicio:.0f} s", flush=True)
+        except BaseException:
+            parar(proceso)
+            raise
+    texto = registro.read_text(encoding="utf-8", errors="replace")
+    if codigo:
+        final = "\n".join(texto.splitlines()[-25:])
+        raise Fallo(f"«{nombre}» ha terminado con error {codigo}. Registro completo: {registro}\n\n{final}")
+    return texto
 
 
 def version_node() -> tuple[int, ...] | None:
@@ -188,12 +198,12 @@ def servir(puerto: int) -> subprocess.Popen:
     return servidor
 
 
-def parar(servidor: subprocess.Popen) -> None:
-    servidor.terminate()
+def parar(proceso: subprocess.Popen) -> None:
+    proceso.terminate()
     try:
-        servidor.wait(timeout=10)
+        proceso.wait(timeout=10)
     except subprocess.TimeoutExpired:
-        servidor.kill()
+        proceso.kill()
 
 
 def paso(titulo: str, accion) -> None:
@@ -228,7 +238,7 @@ def demo(args: argparse.Namespace) -> None:
     if os.name == "nt" and len(str(RAIZ)) > RUTA_MAX_WINDOWS:
         print("AVISO: la ruta de este clon es larga. Si falla la instalación, clónalo en una más corta (C:\\cimiento).")
     print("Todos los datos son sintéticos: ninguna cifra es real.")
-    paso("1. Entorno de Python (la primera vez tarda más)", preparar_python)
+    paso("1. Entorno de Python (la primera vez descarga unos 170 MB)", preparar_python)
     paso("2. Bronce: captura diaria con una fuente falsa", bronce)
     paso("3. Plata y oro: dbt build", dbt)
     paso("4. Exportación del oro: esquemas, privacidad y ataque de deducción", oro)
@@ -245,7 +255,8 @@ def demo(args: argparse.Namespace) -> None:
         print(f"Abre {url} (Ctrl+C para parar).", flush=True)
         if not args.sin_navegador:
             webbrowser.open(url)
-        servidor.wait()
+        while servidor.poll() is None:
+            time.sleep(0.5)
         raise Fallo(f"la web se ha parado sola. Registro: {REGISTROS / 'servidor.log'}")
     except KeyboardInterrupt:
         print("\nWeb parada.")

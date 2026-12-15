@@ -8,14 +8,14 @@ Tubería diaria de datos abiertos sobre las viviendas turísticas de Sevilla.
 
 ```mermaid
 flowchart TD
-    F[OpenRTA, JSON diario] --> V{¿Cumple el contrato<br/>y la cobertura?}
+    F[OpenRTA, JSON diario] --> V[Captura: ¿cumple el contrato<br/>y la cobertura?]
     subgraph privado [Repositorio privado de datos]
         V -- no --> Q[Cuarentena, con motivo]
         V -- sí --> B[Bronce: Parquet inmutable]
         Q -. liberación manual .-> B
         B --> P[Plata: versiones y bajas<br/>dbt + DuckDB]
         P --> O[Oro: barrio y mes<br/>con supresión]
-        O --> A{¿El ataque despeja<br/>algún valor oculto?}
+        O --> A[Ataque: ¿se despeja<br/>algún valor oculto?]
     end
     A -- sí --> X[No se publica]
     A -- no --> J[JSON públicos]
@@ -45,7 +45,7 @@ python scripts/demo.py      # en macOS y Linux: python3 scripts/demo.py
 
 La orden crea su propio entorno, simula cuatro meses de capturas, ejecuta `dbt build`, exporta el oro con sus controles y abre la web en <http://localhost:5189> con esos datos, rotulados como ejemplo. Se para con Ctrl+C.
 
-- **Tiempo:** PENDIENTE
+- **Tiempo:** en un PC con Windows, 12 minutos partiendo de cero con una conexión lenta (baja unos 200 MB, casi todo dbt y sus dependencias) y 2 minutos y medio con los paquetes ya en caché. Repetirla, menos de un minuto.
 - **Sin Node**, avisa y termina en los JSON. Con `--sin-web` ni lo busca.
 - **Qué mirar:** febrero sale sin dato, porque su única captura falla a propósito, y casi todos los barrios salen suprimidos, porque el ejemplo tiene poco más de cien viviendas. La página de estado es simulada.
 - **Qué queda:** `.demo/` (datos, base DuckDB y registros) y `web/node_modules/`. Se pueden borrar.
