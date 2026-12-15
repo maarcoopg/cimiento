@@ -3,6 +3,7 @@
 Estructura:
     bronze/openrta/capture_date=YYYY-MM-DD/rev=NN/{openrta.parquet, manifest.json}
     quarantine/openrta/capture_date=YYYY-MM-DD/rev=NN/{openrta.parquet, manifest.json}
+    asignacion_barrio/capture_date=YYYY-MM-DD/rev=NN/cartografia=<version>/{asignacion.parquet, manifest.json}
     ops/pipeline_runs.jsonl
     .staging/                       (ignorado por git: temporales y cerrojo)
 
@@ -29,6 +30,7 @@ from cimiento.errores import ErrorCaptura
 
 FUENTE = "openrta"
 ZONAS = {"bronze": Path("bronze") / FUENTE, "quarantine": Path("quarantine") / FUENTE}
+ASIGNACION = Path("asignacion_barrio")
 RE_FECHA = re.compile(r"^capture_date=(\d{4}-\d{2}-\d{2})$")
 RE_REV = re.compile(r"^rev=(\d+)$")
 MANIFIESTO = "manifest.json"
@@ -49,6 +51,10 @@ class Captura:
 
 def ruta_relativa(zona: str, fecha: str, rev: int) -> Path:
     return ZONAS[zona] / f"capture_date={fecha}" / f"rev={rev:02d}"
+
+
+def ruta_asignacion(fecha: str, rev: int, version: str) -> Path:
+    return ASIGNACION / f"capture_date={fecha}" / f"rev={rev:02d}" / f"cartografia={version}"
 
 
 class CerrojoOcupado(ErrorCaptura):
@@ -166,6 +172,12 @@ class Almacen:
         por_fecha = {f: min(cs, key=lambda x: x[0])[1] for f, cs in candidatas.items()}
         return [por_fecha[f] for f in sorted(por_fecha)[-n:]] if n > 0 else []
 
+    def ordenes_asignados(self, c: Captura) -> dict[str, int]:
+        """Cartografías con las que ya se asignó una captura, con su orden de activación."""
+        manifiestos = (self.raiz / ruta_asignacion(c.fecha, c.rev, "x")).parent.glob(f"cartografia=*/{MANIFIESTO}")
+        leidos = [json.loads(m.read_text(encoding="utf-8")) for m in manifiestos]
+        return {m["version_cartografia"]: m["orden_cartografia"] for m in leidos}
+
     def siguiente_rev(self, fecha: str) -> int:
         usados = [r for zona in ZONAS for f, r, _ in self._directorios_rev(zona) if f == fecha]
         return max(usados) + 1 if usados else 0
@@ -178,29 +190,41 @@ class Almacen:
         for zona in ZONAS:
             for _f, _r, d in list(self._directorios_rev(zona)):
                 if not (d / MANIFIESTO).is_file():
-                    rel = d.relative_to(self.raiz).as_posix()
-                    destino = self.staging / "incompletas" / rel.replace("/", "__")
-                    destino.parent.mkdir(parents=True, exist_ok=True)
-                    if destino.exists():
-                        shutil.rmtree(destino)
-                    os.replace(d, destino)
-                    apartadas.append(rel)
+                    apartadas.append(self._apartar(d))
         return apartadas
 
-    def nuevo_staging(self, nombre: str) -> Path:
+    def apartar_asignaciones_incompletas(self) -> int:
+        dirs = [d for d in (self.raiz / ASIGNACION).glob("capture_date=*/rev=*/cartografia=*") if d.is_dir()]
+        return len([self._apartar(d) for d in dirs if not (d / MANIFIESTO).is_file()])
+
+    def _apartar(self, d: Path) -> str:
+        rel = d.relative_to(self.raiz).as_posix()
+        destino = self.staging / "incompletas" / rel.replace("/", "__")
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        if destino.exists():
+            shutil.rmtree(destino)
+        os.replace(d, destino)
+        return rel
+
+    def nuevo_staging(self, nombre: str, limpiar: bool = False) -> Path:
         d = self.staging / nombre
+        if limpiar and d.exists():  # restos de una ejecución interrumpida con el mismo nombre
+            shutil.rmtree(d)
         d.mkdir(parents=True, exist_ok=False)
         return d
 
     def promover(self, staging: Path, zona: str, fecha: str, rev: int, manifiesto: dict) -> Path:
+        return self.promover_en(staging, ruta_relativa(zona, fecha, rev), manifiesto)
+
+    def promover_en(self, staging: Path, relativa: Path, manifiesto: dict) -> Path:
         """Mueve el directorio preparado a su ruta final y escribe el manifiesto al final.
 
         `os.replace` de un directorio es atómico dentro del mismo sistema de ficheros; hasta que
         aparece el manifiesto la revisión no es visible para ningún lector.
         """
-        final = self.raiz / ruta_relativa(zona, fecha, rev)
+        final = self.raiz / relativa
         if final.exists():
-            raise FileExistsError(f"la revisión {ruta_relativa(zona, fecha, rev).as_posix()} ya existe")
+            raise FileExistsError(f"la revisión {relativa.as_posix()} ya existe")
         final.parent.mkdir(parents=True, exist_ok=True)
         os.replace(staging, final)
         try:

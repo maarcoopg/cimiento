@@ -11,7 +11,7 @@ Fuente: Registro de Turismo de Andalucía (OpenRTA), Junta de Andalucía. Licenc
 | Variante CSV | `?format=csv`, ~70 MB, separador `\|`. **No se usa**: ver «Por qué JSON y no CSV» |
 | Cabeceras HTTP | `Last-Modified`, `ETag` (MD5 del objeto, estilo S3) y `Content-Length`; sin compresión |
 | Fecha de la fuente | Endpoint `/api/v0/openrta/search/lastUpdateData` devuelve `{"date": ...}` (hora de actualización de los datos, de madrugada), distinta del `Last-Modified` del fichero (generado a mediodía) |
-| Recuento de control | Endpoint `/api/v0/openrta/count` devuelve el número de registros; coincidió con la descarga |
+| Recuento de control | Endpoint `/api/v0/openrta/count` responde `{"count": {"result": N}}`; coincidió con la descarga el 14/12/2026 y el 15/12 iba 9 registros por delante |
 | Coordenadas | ETRS89 / UTM 30N (`srid` = 25830 en todas las filas con coordenadas). Se publican como texto y **mezclan separador decimal** («,» en ~93 %, «.» en ~6 %, enteros en ~1 %) |
 | Valores «vacíos» | `null`, cadena vacía o `-` (la fuente usa `-` para «no publicado», p. ej. en email y teléfonos) |
 

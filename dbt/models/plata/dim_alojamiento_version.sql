@@ -47,6 +47,39 @@ con_fin as (
         -- La baja se fecha en la primera ausencia válida, no cuando se confirma.
         case estado_cierre when 'cambio' then n_siguiente when 'baja_inferida' then n_ultima + 1 end as n_hasta
     from cerradas
+),
+
+-- Barrio de cada versión: el último conocido en sus presencias, con la cartografía más reciente.
+barrio_observado as (
+    select
+        p.codigo,
+        p.generacion,
+        p.num_version,
+        a.barrio_id,
+        a.version_cartografia
+    from {{ ref('presencias') }} as p
+    inner join {{ ref('asignacion_barrio') }} as a
+        on a.captura = p.captura and a.codigo = p.codigo and a.estado = 'asignado'
+    qualify row_number() over (
+        partition by p.codigo, p.generacion, p.num_version order by p.n desc, a.orden_cartografia desc
+    ) = 1
+),
+
+-- Una versión sin barrio conocido hereda el de la anterior: desconocido no es un cambio.
+barrio_version as (
+    select
+        v.codigo,
+        v.generacion,
+        v.num_version,
+        last_value(b.barrio_id ignore nulls) over previas as barrio_id,
+        last_value(b.version_cartografia ignore nulls) over previas as version_cartografia
+    from versiones as v
+    left join barrio_observado as b
+        on b.codigo = v.codigo and b.generacion = v.generacion and b.num_version = v.num_version
+    window previas as (
+        partition by v.codigo, v.generacion order by v.num_version
+        rows between unbounded preceding and current row
+    )
 )
 
 select
@@ -72,9 +105,9 @@ select
     r.municipio_id,
     r.municipio,
     r.codigo_postal,
-    -- F5 los rellenará desde asignacion_barrio; hasta entonces son nulos y no entran en el hash.
-    cast(null as varchar) as barrio_id,
-    cast(null as varchar) as version_cartografia,
+    -- Fuera del hash: el barrio abre versión por su cuenta (modelo presencias). Solo en la capital.
+    case when r.municipio_id = {{ var('municipio_capital') }} then b.barrio_id end as barrio_id,
+    case when r.municipio_id = {{ var('municipio_capital') }} then b.version_cartografia end as version_cartografia,
     -- Días naturales sin observación válida dentro del intervalo (si sigue abierta,
     -- hasta el último día de dias_captura inclusive, aunque acabe en días desconocidos).
     cast((case when v.n_hasta is null then c.ultimo_dia else f.fecha end - d.fecha) - (f.n - v.n_desde) as integer) as dias_desconocidos_dentro,
@@ -84,4 +117,6 @@ cross join calendario as c
 inner join {{ ref('observaciones') }} as d on d.n = v.n_desde
 left join {{ ref('observaciones') }} as h on h.n = v.n_hasta
 inner join {{ ref('observaciones') }} as f on f.n = coalesce(v.n_hasta, v.n_final)
+inner join barrio_version as b
+    on b.codigo = v.codigo and b.generacion = v.generacion and b.num_version = v.num_version
 inner join {{ ref('stg_openrta') }} as r on r.captura = v.captura_desde and r.codigo = v.codigo

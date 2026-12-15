@@ -13,6 +13,8 @@ ritmo tras el force-push (ver docs/decisiones.md, D2).
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
+import json
 import os
 import re
 import subprocess
@@ -36,11 +38,15 @@ def es_repo_git(ruta: Path) -> bool:
 
 
 def _git(repo: Path, *args: str, env: dict | None = None, entrada: bytes | None = None) -> str:
+    return _git_bytes(repo, *args, env=env, entrada=entrada).decode().strip()
+
+
+def _git_bytes(repo: Path, *args: str, env: dict | None = None, entrada: bytes | None = None) -> bytes:
     r = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, env=env, input=entrada)
     if r.returncode != 0:
         # Nunca se copia la salida de git al mensaje: solo la orden y el código de salida.
         raise ErrorCaptura("E_GIT", f"git {args[0]} falló (código {r.returncode})")
-    return r.stdout.decode().strip()
+    return r.stdout
 
 
 def entradas_rama(repo: Path, rama: str = "geo") -> list[tuple[str, int]]:
@@ -49,6 +55,17 @@ def entradas_rama(repo: Path, rama: str = "geo") -> list[tuple[str, int]]:
         return []
     rutas = _git(repo, "ls-tree", "-r", "--name-only", f"refs/heads/{rama}").splitlines()
     return sorted({(m.group(1), int(m.group(2))) for p in rutas if (m := RE_ENTRADA.match(p))})
+
+
+def extraer(repo: Path, fecha: str, rev: int, destino: Path, rama: str = "geo") -> Path:
+    """Copia a `destino` las coordenadas de una captura, comprobando su sha256 con el de su manifiesto."""
+    base = f"refs/heads/{rama}:geo/capture_date={fecha}/rev={rev:02d}"
+    contenido = _git_bytes(repo, "cat-file", "blob", f"{base}/geo.parquet")
+    manifiesto = json.loads(_git_bytes(repo, "cat-file", "blob", f"{base}/manifest.json"))
+    if hashlib.sha256(contenido).hexdigest() != manifiesto.get("sha256"):
+        raise ErrorCaptura("E_INTEGRIDAD", "las coordenadas no coinciden con el sha256 de su manifiesto")
+    destino.write_bytes(contenido)
+    return destino
 
 
 def _existe_rama(repo: Path, rama: str) -> bool:

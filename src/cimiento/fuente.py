@@ -177,14 +177,12 @@ def fecha_fuente(politica: Politica) -> str | None:
 
 
 def recuento_fuente(politica: Politica) -> int | None:
+    """Registros que dice tener la API en toda Andalucía (control de transporte)."""
     dato = consultar_json(URL_RECUENTO, politica)
-    if isinstance(dato, int):
-        return dato
-    if isinstance(dato, dict):
-        for v in dato.values():
-            if isinstance(v, int):
-                return v
-    return None
+    # Forma observada: {"count": {"result": N}}. Cualquier otra se trata como «sin recuento».
+    for clave in ("count", "result"):
+        dato = dato.get(clave) if isinstance(dato, dict) else None
+    return dato if isinstance(dato, int) and not isinstance(dato, bool) else None
 
 
 def cargar_json(con: duckdb.DuckDBPyConnection, ruta: Path, tabla: str = "src") -> None:

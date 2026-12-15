@@ -11,6 +11,7 @@ import pytest
 
 from cimiento import captura, geo, privacidad
 from cimiento.almacen import Almacen
+from cimiento.barrios import COLUMNAS as COLUMNAS_BARRIOS
 from cimiento.cli import main
 from cimiento.errores import ErrorCaptura
 from tests.conftest import CELDAS_BASE, EMAIL_FALSO, TELEFONO_FALSO, escribir_json, generar_filas
@@ -204,7 +205,8 @@ def test_sin_pii_en_salidas_ni_logs(datos, capsys):
                 assert prohibido.encode() not in contenido, (ruta, prohibido)
             if ruta.suffix == ".parquet":
                 c = captura.contrato_mod.cargar_contrato()
-                assert privacidad.problemas_parquet(ruta, set(c["columns"])) == []
+                permitidas = COLUMNAS_BARRIOS if "asignacion_barrio" in ruta.parts else c["columns"]
+                assert privacidad.problemas_parquet(ruta, set(permitidas)) == []
 
 
 def test_cli_codigo_de_salida_cuarentena(datos):
@@ -249,3 +251,20 @@ def test_importar_captura_f0(datos, tmp_path):
     (f0 / "openrta.parquet").write_bytes(b"alterado")
     with pytest.raises(ErrorCaptura):
         captura.importar_captura_f0(Path(tmp_path / "otro"), f0)
+
+
+@pytest.mark.parametrize(("recuento", "avisa"), [(203, False), (204, False), (250, True), (100, True)])
+def test_recuento_de_la_api_con_tolerancia(datos, recuento, avisa):
+    """La fuente tiene 203 registros; con un 1 % de tolerancia, una diferencia pequeña no avisa."""
+    config = captura.cargar_config()
+    config["fuente"]["recuento_tolerancia"] = 0.01
+    origen = escribir_json(datos.parent / "f.json", generar_filas())
+
+    def descargador(_url, destino):
+        destino.write_bytes(origen.read_bytes())
+        return {"sha256": captura.fuente.sha256_fichero(destino), "bytes_recibidos": 1}
+
+    consultas = {"fecha_fuente": None, "recuento_api": recuento}
+    r = captura.capturar(datos, config=config, descargador=descargador, consultas=lambda: consultas, ahora=DIA1)
+    assert r["estado"] == "ok" and r["recuento"] == {"api": recuento, "fichero": 203}
+    assert any("la API cuenta" in a for a in r["avisos"]) is avisa
