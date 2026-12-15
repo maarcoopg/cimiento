@@ -25,6 +25,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
+from cimiento.errores import ErrorCaptura
+
 FUENTE = "openrta"
 ZONAS = {"bronze": Path("bronze") / FUENTE, "quarantine": Path("quarantine") / FUENTE}
 RE_FECHA = re.compile(r"^capture_date=(\d{4}-\d{2}-\d{2})$")
@@ -49,7 +51,7 @@ def ruta_relativa(zona: str, fecha: str, rev: int) -> Path:
     return ZONAS[zona] / f"capture_date={fecha}" / f"rev={rev:02d}"
 
 
-class CerrojoOcupado(RuntimeError):
+class CerrojoOcupado(ErrorCaptura):
     pass
 
 
@@ -79,7 +81,7 @@ class Almacen:
             fd = os.open(ruta, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
         except FileExistsError as e:
             raise CerrojoOcupado(
-                "hay otra captura en curso (.staging/captura.lock); si no es así, borra ese fichero"
+                "E_CERROJO", "hay otra captura en curso (.staging/captura.lock); si no es así, borra ese fichero"
             ) from e
         try:
             os.write(fd, str(os.getpid()).encode())
@@ -110,6 +112,47 @@ class Almacen:
 
     def ultimas_validas(self, n: int) -> list[Captura]:
         return self.capturas("bronze")[-n:] if n > 0 else []
+
+    def captura(self, zona: str, fecha: str, rev: int) -> Captura | None:
+        d = self.raiz / ruta_relativa(zona, fecha, rev)
+        return Captura(zona, fecha, rev, d) if (d / MANIFIESTO).is_file() else None
+
+    def captura_por_ruta(self, ruta: str) -> Captura | None:
+        partes = ruta.split("/")
+        zona = next((z for z, base in ZONAS.items() if ruta.startswith(base.as_posix() + "/")), None)
+        if zona is None or len(partes) < 2:
+            return None
+        mf, mr = RE_FECHA.match(partes[-2]), RE_REV.match(partes[-1])
+        return self.captura(zona, mf.group(1), int(mr.group(1))) if mf and mr else None
+
+    def leer_ejecuciones(self) -> list[dict]:
+        if not self.runs.is_file():
+            return []
+        res = []
+        for linea in self.runs.read_text(encoding="utf-8").splitlines():
+            try:
+                res.append(json.loads(linea))
+            except json.JSONDecodeError:
+                continue
+        return res
+
+    def observaciones_efectivas(self, n: int) -> list[Captura]:
+        """Una observación válida por fecha, las `n` fechas más recientes.
+
+        La observación de una fecha es su última revisión válida; si ese día no hubo revisión
+        nueva pero una ejecución registró «sin_cambios» frente a una captura válida, cuenta la
+        captura que repite (PLAN §2.1: los días sin observación válida son desconocidos).
+        """
+        por_fecha: dict[str, Captura] = {}
+        for c in self.capturas("bronze"):
+            por_fecha[c.fecha] = c  # en orden: se queda la última rev del día
+        for r in self.leer_ejecuciones():
+            fecha, ref = r.get("capture_date"), r.get("igual_a")
+            if r.get("estado") == "sin_cambios" and fecha and ref and fecha not in por_fecha:
+                c = self.captura_por_ruta(ref)
+                if c is not None and c.zona == "bronze":
+                    por_fecha[fecha] = c
+        return [por_fecha[f] for f in sorted(por_fecha)[-n:]] if n > 0 else []
 
     def siguiente_rev(self, fecha: str) -> int:
         usados = [r for zona in ZONAS for f, r, _ in self._directorios_rev(zona) if f == fecha]

@@ -11,6 +11,7 @@ import statistics
 import duckdb
 
 from cimiento import contrato as contrato_mod
+from cimiento.errores import nombres_seguros
 
 SEP = "|"
 
@@ -33,7 +34,7 @@ def validar_contrato(
     if cols["tipo_distinto"]:
         errores.append(f"contrato: tipo distinto en {cols['tipo_distinto']}")
     if cols["nuevas_desconocidas"]:
-        avisos.append(f"contrato: columnas nuevas no clasificadas {cols['nuevas_desconocidas']}")
+        avisos.append(f"contrato: columnas nuevas no clasificadas {nombres_seguros(cols['nuevas_desconocidas'])}")
 
     filas = con.execute("select count(*) from bronce").fetchone()[0]
     if filas == 0:
