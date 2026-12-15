@@ -8,6 +8,11 @@
 regexp_extract(replace({{ columna }}, '\', '/'), '(bronze/openrta/capture_date=\d{4}-\d{2}-\d{2}/rev=\d+)/[^/]+$', 1)
 {%- endmacro -%}
 
+{#- Misma normalización que `expresion_codigo` en src/cimiento/contrato.py (una prueba las compara). -#}
+{%- macro codigo_normalizado(columna) -%}
+nullif(upper(regexp_replace(cast("{{ columna }}" as varchar), '[\p{Z}\p{Cc}\p{Cf}]+', '', 'g')), '')
+{%- endmacro -%}
+
 {#- Clave sustituta determinista. La lista JSON evita ambigüedades entre nulos, vacíos y separadores. -#}
 {%- macro clave_hash(columnas) -%}
 sha256(cast(to_json([{% for c in columnas %}cast({{ c }} as varchar){{ ', ' if not loop.last }}{% endfor %}]) as varchar))

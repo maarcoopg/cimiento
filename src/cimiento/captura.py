@@ -462,7 +462,7 @@ def _cargar_provincia(con, crudo: Path, contrato: dict) -> tuple[dict[str, str],
         raise ErrorCaptura("E_CONTRATO", "la fuente no trae province_id: no se puede filtrar la provincia")
     prov = int(contrato["filter"]["province_id"])
     filas = con.execute("select count(*) from src").fetchone()[0]
-    orden = "upper(registration_code), id" if {"registration_code", "id"} <= set(presentes) else "1"
+    orden = f"{contrato_mod.expresion_codigo()}, id" if {"registration_code", "id"} <= set(presentes) else "1"
     con.execute(f"create table src_prov as select * from src where province_id = {prov} order by {orden}")
     con.execute("drop table src")  # libera memoria
     return presentes, filas

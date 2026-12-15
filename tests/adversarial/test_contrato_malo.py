@@ -218,27 +218,19 @@ def test_codigo_duplicado_sin_historia(datos):
 
 @pytest.mark.parametrize(
     "espacio",
-    [
-        "\u00a0",
-        pytest.param(
-            "\t",
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="HALLAZGO (bajo): la clave de duplicados es upper(trim(code)) y trim de DuckDB solo quita "
-                "espacios ' ': un código con tabulador, salto de línea o espacio de ancho cero al final no se "
-                "detecta como duplicado y entra en bronce (validacion.py:70).",
-            ),
-        ),
-        pytest.param(
-            "\n",
-            marks=pytest.mark.xfail(strict=True, reason="HALLAZGO (bajo): ver caso del tabulador (validacion.py:70)."),
-        ),
-        pytest.param(
-            "\u200b",
-            marks=pytest.mark.xfail(strict=True, reason="HALLAZGO (bajo): ver caso del tabulador (validacion.py:70)."),
-        ),
+    ["\u00a0", "\t", "\n", "\u200b", "\r\n", "\ufeff", "\u2060", "\u3000", "\u2028", "\x00"],
+    ids=[
+        "nbsp",
+        "tab",
+        "salto_de_linea",
+        "ancho_cero",
+        "crlf",
+        "bom",
+        "word_joiner",
+        "ideografico",
+        "sep_linea",
+        "nul",
     ],
-    ids=["nbsp", "tab", "salto_de_linea", "ancho_cero"],
 )
 def test_codigo_duplicado_con_espacios_raros(datos, espacio):
     """Mismo código con un blanco que no es ' ': para un humano es el mismo registro."""
@@ -246,6 +238,42 @@ def test_codigo_duplicado_con_espacios_raros(datos, espacio):
     filas[20]["registration_code"] = filas[3]["registration_code"] + espacio
     r = malo(datos, filas)
     assert r["estado"] == "cuarentena"
+
+
+@pytest.mark.parametrize("espacio", [" ", "\t", "\u200b"], ids=["espacio", "tab", "ancho_cero"])
+def test_codigo_duplicado_con_invisible_en_medio(datos, espacio):
+    filas = generar_filas()
+    filas[20]["registration_code"] = filas[3]["registration_code"].replace("/", "/" + espacio, 1)
+    r = malo(datos, filas)
+    assert r["estado"] == "cuarentena" and any("duplicados" in m for m in r["motivos"])
+
+
+@pytest.mark.parametrize("vacio", ["", " ", "\t\n", "\u200b"], ids=["vacio", "espacio", "controles", "ancho_cero"])
+def test_codigo_en_blanco_es_nulo(datos, vacio):
+    filas = generar_filas()
+    filas[20]["registration_code"] = vacio
+    r = malo(datos, filas)
+    assert r["estado"] == "cuarentena" and any("nulos en registration_code" in m for m in r["motivos"])
+
+
+def test_codigo_se_guarda_normalizado_en_bronce_y_geo(datos, tmp_path):
+    """Un código con invisibles que no choca con otro entra limpio, igual en los dos Parquet."""
+    import subprocess
+
+    import duckdb
+
+    filas = generar_filas()
+    limpio = filas[3]["registration_code"]
+    filas[3]["registration_code"] = "\ufeff" + limpio.lower() + "\t\u200b "
+    r = ejecutar(datos, filas, dia(0))
+    assert r["estado"] == "ok"
+    geo = tmp_path / "geo.parquet"
+    ruta_geo = "refs/heads/geo:geo/capture_date=2026-12-14/rev=00/geo.parquet"
+    geo.write_bytes(subprocess.run(["git", "-C", str(datos), "show", ruta_geo], capture_output=True, check=True).stdout)
+    esperados = {(f["registration_code"],) for f in generar_filas() if f["province_id"] == 11}
+    for parquet in (datos / r["ruta"] / "openrta.parquet", geo):
+        sql = f"select registration_code from read_parquet('{parquet.as_posix()}', hive_partitioning = false)"
+        assert set(duckdb.sql(sql).fetchall()) == esperados
 
 
 def test_muchos_duplicados_solo_se_cuentan(datos):
