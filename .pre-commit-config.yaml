@@ -1,0 +1,30 @@
+# Ganchos locales: `pre-commit install` una vez. En CI se ejecutan los mismos.
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-yaml
+      - id: check-toml
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: check-added-large-files
+        args: ["--maxkb=500"]
+      - id: detect-private-key
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.7
+    hooks:
+      - id: ruff-check
+      - id: ruff-format
+  # Escáner de secretos.
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+  # Ningún dato en el repo de código (Parquet, JSON crudo, capturas).
+  - repo: local
+    hooks:
+      - id: sin-datos
+        name: sin ficheros de datos en el repo de código
+        entry: ficheros de datos prohibidos en el repo de código (van al repo privado de datos)
+        language: fail
+        files: '\.(parquet|duckdb|jsonl|csv)$'

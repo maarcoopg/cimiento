@@ -1,0 +1,13 @@
+# Docker Compose: `docker compose run --rm test` (pruebas) y
+# `DATOS=../cimiento-datos docker compose run --rm captura` (captura real).
+services:
+  test:
+    build: .
+    entrypoint: ["python", "-m", "pytest", "-p", "no:cacheprovider"]
+    command: []
+    network_mode: none
+  captura:
+    build: .
+    command: ["capturar", "--datos", "/datos"]
+    volumes:
+      - ${DATOS:-../cimiento-datos}:/datos

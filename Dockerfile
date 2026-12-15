@@ -1,0 +1,25 @@
+# Imagen única para pruebas locales y ejecución de la captura (versiones fijadas).
+FROM python:3.13.7-slim-bookworm
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    CIMIENTO_RAIZ=/app
+
+# git: la captura reconstruye la rama `geo` del repo de datos con órdenes de git.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --create-home --uid 1000 cimiento
+
+WORKDIR /app
+COPY pyproject.toml README.md ./
+COPY src ./src
+RUN pip install -e ".[dev]"
+COPY contracts ./contracts
+COPY scripts ./scripts
+COPY tests ./tests
+
+USER cimiento
+ENTRYPOINT ["python", "-m", "cimiento"]
+CMD ["--help"]
