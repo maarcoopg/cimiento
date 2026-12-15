@@ -2,13 +2,14 @@
 
 Tubería de datos abiertos sobre las viviendas y alojamientos turísticos de la provincia de Sevilla. Toma cada día una foto completa del Registro de Turismo de Andalucía (OpenRTA), la valida contra un contrato de datos y la archiva de forma inmutable para construir, con el tiempo, una historia observada de altas, cambios y bajas inferidas.
 
-**Estado: en construcción (fase F5, barrios).** Todavía no hay agregados por barrio ni web. Lo que existe hoy:
+**Estado: en construcción (fase F6, capa oro).** Todavía no hay web. Lo que existe hoy:
 
 - `contracts/openrta.yml`: contrato de datos v1 (lista blanca de columnas, tipos, claves).
 - `docs/diccionario.md`: diccionario de datos de la fuente, perfilada el 14/12/2026.
 - `docs/decisiones.md`: decisiones de arquitectura y su porqué.
 - `src/cimiento/`: paquete Python: descarga con reintentos, contrato, validaciones de cobertura, cuarentena, archivo inmutable con manifiesto, rama de coordenadas con retención y registro de ejecuciones.
 - `dbt/`: capa plata con dbt y DuckDB: observación efectiva por fecha, versiones SCD2, bajas inferidas, reapariciones y estado actual, reconstruibles desde el bronce.
+- `dbt/models/oro/` y `contracts/oro/v1/`: agregados publicables por barrio y mes y de ciudad, con supresión estadística, contratos de modelo y esquemas JSON. Un ataque de deducción automático impide exportar si puede despejar un valor suprimido (alcance y límites en `docs/decisiones.md`, D9).
 - `cartografia/barrios/`: capa oficial de barrios de Sevilla, versionada por hash, con su manifiesto y su licencia. La captura asigna cada alojamiento de la capital a su barrio y guarda solo el resultado, nunca la ubicación.
 - `datos-plantilla/`: workflow programado que ejecuta la captura dentro del repositorio privado de datos.
 
@@ -43,6 +44,13 @@ La capa plata se construye con rutas absolutas en variables de entorno. La salid
 make plata-demo                                  # historia sintética de 13 días y dbt build
 CIMIENTO_DATOS=/ruta/cimiento-datos CIMIENTO_PLATA=/ruta/plata.duckdb \
   .venv/bin/dbt build --project-dir dbt --profiles-dir dbt
+```
+
+La capa oro se exporta a tres JSON para una web estática (`ciudad.json`, `barrios.json` y `meta.json`). Si falla cualquier comprobación, la salida anterior se conserva:
+
+```bash
+.venv/bin/python -m cimiento exportar-oro --datos ../cimiento-datos --salida ../oro
+make oro-demo                                    # lo mismo con una historia sintética de cuatro meses
 ```
 
 Con Docker: `docker compose run --rm test`.
