@@ -200,7 +200,7 @@ def test_sin_pii_en_salidas_ni_logs(datos, capsys):
     log = (datos / "ops" / "pipeline_runs.jsonl").read_text(encoding="utf-8")
     for texto in (salida, log):
         assert privacidad.problemas_texto(texto) == []
-        for prohibido in (EMAIL_FALSO, TELEFONO_FALSO, "Titular Ficticio", "Calle Ficticia", "VUT/SE/"):
+        for prohibido in (EMAIL_FALSO, TELEFONO_FALSO, "Titular Ficticio", "Calle Ficticia", "VUT/XX/"):
             assert prohibido not in texto
     for ruta in datos.rglob("*"):
         if ruta.is_file() and ".git" not in ruta.parts:
@@ -220,7 +220,7 @@ def test_cli_codigo_de_salida_cuarentena(datos):
 
 
 def test_registro_sensible_se_redacta():
-    assert privacidad.problemas_registro({"motivos": ["fallo en VUT/SE/01234"]}) == ["codigo_registro"]
+    assert privacidad.problemas_registro({"motivos": ["fallo en VUT/XX/01234"]}) == ["codigo_registro"]
     assert privacidad.problemas_registro({"fuente": {"sha256": "6" * 64}}) == []
     assert "coordenada" in privacidad.problemas_texto("x=235001,5")
 

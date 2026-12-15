@@ -6,6 +6,7 @@ Estos ficheros no se usan en el repo de código: se copian al repositorio **priv
 |---|---|
 | `.github/workflows/captura.yml` | `.github/workflows/captura.yml` |
 | `.gitignore` | `.gitignore` (la propia captura lo crea si falta) |
+| `.gitattributes` | `.gitattributes` (finales de línea LF, Parquet binario) |
 
 ## Estructura que genera la captura
 

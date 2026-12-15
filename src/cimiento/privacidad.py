@@ -15,7 +15,7 @@ import duckdb
 
 RE_EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
 RE_TELEFONO = re.compile(r"(?<!\d)(?:\+34[ -]?)?[6789]\d{2}[ -]?\d{3}[ -]?\d{3}(?!\d)")
-# Códigos de registro de OpenRTA: «VUT/SE/12345», «H/SE/00123», «CTC-2016...»...
+# Códigos de registro de OpenRTA: «VUT/SE/NNNNN», «H/SE/NNNNN», «CTC-2016...»...
 RE_CODIGO = re.compile(r"\b[A-Za-z.]{1,6}/[A-Za-z]{1,3}/\d{2,}")
 # Coordenadas UTM de Sevilla (x ~ 200.000-300.000, y ~ 4.100.000-4.200.000) con decimales.
 RE_COORDENADA = re.compile(r"(?<!\d)(?:[1-3]\d{5}|4[01]\d{5})[.,]\d+(?!\d)")
