@@ -87,4 +87,4 @@ Para trabajar en el código o lanzar las pruebas: [`docs/desarrollo.md`](docs/de
 
 - **Registro de Turismo de Andalucía (OpenRTA)**, Junta de Andalucía, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.es).
 - **Barrios de Sevilla**, IDE.SEVILLA, Gerencia de Urbanismo, Ayuntamiento de Sevilla, CC BY 4.0. La copia de `cartografia/` está transformada: coordenadas redondeadas al milímetro, orden normalizado y campos renombrados.
-- **Código:** todavía sin licencia.
+- **Código:** [MIT](LICENSE). No cubre los datos ni la cartografía de `cartografia/` y `web/src/mapa/`, que mantienen la CC BY 4.0 de sus fuentes.
