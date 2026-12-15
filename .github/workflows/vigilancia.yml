@@ -1,0 +1,36 @@
+# Vigilancia independiente de la tubería (docs/operacion.md). Vive aquí y no en el repo privado para
+# avisar aunque allí no llegue a arrancar nada. Sin secretos: solo el GITHUB_TOKEN, para los issues.
+#
+# GitHub desactiva las tareas programadas de un repo público tras 60 días sin actividad. Si ocurre, esta
+# vigilancia deja de funcionar sin avisar: hay que reactivarla en Actions.
+name: vigilancia
+
+on:
+  schedule:
+    - cron: "23 1,7,13,19 * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+# Una pasada a la vez, para no abrir dos issues.
+concurrency:
+  group: vigilancia
+  cancel-in-progress: false
+
+jobs:
+  vigilar:
+    if: github.repository == 'maarcoopg/cimiento'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Leer estado.json y abrir o cerrar el issue
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          # Variable del repo, opcional: con «true», que cimiento-publico no exista también es un fallo.
+          VIGILANCIA_ACTIVA: ${{ vars.VIGILANCIA_ACTIVA }}
+          PYTHONPATH: src
+        run: python3 -m cimiento.vigilancia
