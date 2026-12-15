@@ -36,6 +36,7 @@
   --losa: 'Hepta Slab', Rockwell, 'Roboto Slab', serif;
   --margen: clamp(1.25rem, 5vw, 4.5rem);
   --ancho: 78rem;
+  --lado: max(var(--margen), calc((100vw - var(--ancho)) / 2));
   --suave: cubic-bezier(0.16, 1, 0.3, 1);
   color-scheme: light;
   scrollbar-color: var(--anil-2) var(--cal-2);
@@ -145,7 +146,7 @@ select {
 /* ---- cabecera y pie ---- */
 .ejemplo {
   max-width: none;
-  padding: 0.45rem var(--margen);
+  padding: 0.45rem var(--lado);
   background: var(--mal);
   color: #fff;
   font-weight: 600;
@@ -157,7 +158,7 @@ select {
   align-items: center;
   justify-content: space-between;
   gap: 0.25rem 1.5rem;
-  padding: 1rem var(--margen);
+  padding: 1rem var(--lado);
 }
 .marca-sitio {
   display: inline-flex;
@@ -1144,14 +1145,13 @@ details .ancha thead th {
 @media (min-width: 62rem) {
   .portada {
     --escalon: 5.7rem;
-    --izq: max(var(--margen), calc((100vw - var(--ancho)) / 2));
     grid-template-columns: 70fr 30fr;
     grid-template-rows: auto var(--escalon) auto;
   }
   .portada-texto {
     grid-area: 1 / 1 / 3 / 2;
     align-content: start;
-    padding: 0 2rem 0 var(--izq);
+    padding: 0 2rem 0 var(--lado);
   }
   .portada .entrada,
   .portada .acciones {
@@ -1177,7 +1177,7 @@ details .ancha thead th {
     padding-left: 1.4rem;
   }
   .capa.fuente {
-    padding-left: var(--izq);
+    padding-left: var(--lado);
   }
   .capa.bronce {
     width: 76%;
