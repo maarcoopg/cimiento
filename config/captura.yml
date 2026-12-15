@@ -21,6 +21,15 @@ geo:
   rango_x: [0, 650000]
   rango_y: [3980000, 4320000]
 
+fuente:
+  # Únicos hosts a los que se conecta la captura (descarga y consultas de control), por https, sin
+  # credenciales y con coincidencia exacta. La API (datos.) redirige el fichero a www.; cada salto se
+  # comprueba antes de seguirlo. Cualquier otro destino: error, sin captura.
+  hosts_permitidos:
+    - datos.juntadeandalucia.es
+    - www.juntadeandalucia.es
+  max_saltos: 5
+
 descarga:
   reintentos: 3
   espera_s: 20

@@ -2,8 +2,9 @@
 
 Flujo (PLAN §3.1-3.2):
 1. Aparta promociones interrumpidas (revisiones sin manifiesto).
-2. Descarga el JSON completo a un temporal fuera del repo (se borra al terminar) y sanea
-   sus metadatos (ETag, URL, fechas); lo que no tiene el formato esperado se descarta con aviso.
+2. Descarga el JSON completo a un temporal fuera del repo (se borra al terminar), solo desde los
+   hosts permitidos (cada redirección se comprueba antes de seguirla), y sanea sus metadatos
+   (ETag, URL, fechas); lo que no tiene el formato esperado se descarta con aviso.
 3. Si sha256 + versión de procesamiento coinciden con la última captura válida: «sin_cambios».
    Si coinciden con una cuarentena posterior: sigue siendo «cuarentena» (salida 3), sin rev nueva.
 4. Filtra la provincia, aplica la lista blanca y separa coordenadas (bronce-geo) validadas.
@@ -78,8 +79,8 @@ def _versiones(contrato: dict) -> dict:
     }
 
 
-def _consultas_reales() -> dict:
-    return {"fecha_fuente": fuente.fecha_fuente(), "recuento_api": fuente.recuento_fuente()}
+def _consultas_reales(politica: fuente.Politica) -> dict:
+    return {"fecha_fuente": fuente.fecha_fuente(politica), "recuento_api": fuente.recuento_fuente(politica)}
 
 
 def _ruta_sql(ruta: Path) -> str:
@@ -283,7 +284,10 @@ def _capturar(alm, registro, ctx, contrato, config, descargador, consultas, inic
     if descargador is not None:
         meta = descargador(contrato["source"]["url"], crudo)
     else:
-        meta = fuente.descargar(contrato["source"]["url"], crudo, desc.get("reintentos", 3), desc.get("espera_s", 20))
+        politica = fuente.Politica.desde_config(config)
+        meta = fuente.descargar(
+            contrato["source"]["url"], crudo, politica, desc.get("reintentos", 3), desc.get("espera_s", 20)
+        )
     meta_s, avisos_meta = sanear_metadatos(meta, {}, contrato)
     registro["fuente"] = {k: meta_s[k] for k in ("sha256", "bytes", "last_modified", "etag", "intentos")}
     registro["avisos"] += avisos_meta
@@ -324,7 +328,7 @@ def _capturar(alm, registro, ctx, contrato, config, descargador, consultas, inic
         _cerrar_geo(alm, registro, cfg_geo, hoy, anadir_geo, geo_falta, es_git)
         return
 
-    extra = (consultas or _consultas_reales)()
+    extra = consultas() if consultas is not None else _consultas_reales(fuente.Politica.desde_config(config))
     meta_s, avisos_meta = sanear_metadatos(meta, extra, contrato)
     registro["avisos"] += [a for a in avisos_meta if a not in registro["avisos"]]
     registro["fecha_fuente"] = meta_s["fecha_fuente"]

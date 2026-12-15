@@ -18,6 +18,8 @@ from cimiento.perfil import perfilar
 
 def orden_perfilar(args: argparse.Namespace) -> int:
     """Perfil agregado de la fuente (F0). Solo recuentos: nunca filas ni códigos."""
+    from cimiento.captura import cargar_config
+
     contrato = contrato_mod.cargar_contrato()
     tmpdir = None
     try:
@@ -26,7 +28,7 @@ def orden_perfilar(args: argparse.Namespace) -> int:
         else:
             tmpdir = Path(tempfile.mkdtemp(prefix="openrta_"))
             crudo = tmpdir / "openrta.json"
-            meta = fuente.descargar(contrato["source"]["url"], crudo)
+            meta = fuente.descargar(contrato["source"]["url"], crudo, fuente.Politica.desde_config(cargar_config()))
         con = duckdb.connect()
         fuente.cargar_json(con, crudo)
         columnas = contrato_mod.comprobar_columnas(contrato_mod.columnas_fuente(con), contrato)
