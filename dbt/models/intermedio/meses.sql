@@ -57,3 +57,7 @@ from por_mes as m
 cross join limites as l
 left join {{ ref('observaciones') }} as o on o.n = m.n
 left join cartografias as c on c.mes = m.mes
+{%- if var('oro_hasta_mes') %}
+-- Edición mensual: los meses posteriores no salen, pero sus observaciones sí cierran las bajas de este.
+where m.mes <= cast('{{ var("oro_hasta_mes") }}-01' as date)
+{%- endif %}

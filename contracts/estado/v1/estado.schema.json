@@ -1,0 +1,159 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "estado.json v1",
+  "description": "Estado diario de la tubería. Lista blanca: sin recuentos de alojamientos ni motivos, que mostrarían movimientos de una sola vivienda o detalles internos.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "esquema",
+    "generado_utc",
+    "ultimo_exito_utc",
+    "fecha_fuente",
+    "dias",
+    "calidad",
+    "versiones",
+    "oro"
+  ],
+  "$defs": {
+    "utc": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+    },
+    "fecha": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "tests": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "properties": {
+    "esquema": {
+      "const": 1
+    },
+    "generado_utc": {
+      "$ref": "#/$defs/utc"
+    },
+    "ultimo_exito_utc": {
+      "description": "Fin de la última captura válida que además pasó el modelado y todos sus tests. Nulo si aún no hay ninguna.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/utc"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "fecha_fuente": {
+      "description": "Fecha de actualización que declara la fuente para la última observación válida. Nulo si no la declaró.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/fecha"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "dias": {
+      "description": "Últimos 30 días (UTC) consecutivos, del más antiguo al más reciente, desde que existe la tubería.",
+      "type": "array",
+      "maxItems": 30,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "fecha",
+          "estado"
+        ],
+        "properties": {
+          "fecha": {
+            "$ref": "#/$defs/fecha"
+          },
+          "estado": {
+            "enum": [
+              "ok",
+              "sin_cambios",
+              "cuarentena",
+              "error",
+              "sin_ejecucion"
+            ]
+          }
+        }
+      }
+    },
+    "calidad": {
+      "description": "Tests de dbt del último modelado: cuántos tests, nunca cuántas filas. Todo a cero antes del primero.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pasados",
+        "avisos",
+        "fallos"
+      ],
+      "properties": {
+        "pasados": {
+          "$ref": "#/$defs/tests"
+        },
+        "avisos": {
+          "$ref": "#/$defs/tests"
+        },
+        "fallos": {
+          "$ref": "#/$defs/tests"
+        }
+      }
+    },
+    "versiones": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cimiento",
+        "codigo_sha"
+      ],
+      "properties": {
+        "cimiento": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$"
+        },
+        "codigo_sha": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "oro": {
+      "description": "Edición publicada en oro/. `edicion` es nula mientras no haya ninguna.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "edicion",
+        "provisional"
+      ],
+      "properties": {
+        "edicion": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provisional": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

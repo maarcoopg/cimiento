@@ -24,6 +24,7 @@ from __future__ import annotations
 import datetime as dt
 import email.utils
 import json
+import os
 import re
 import secrets
 import shutil
@@ -263,6 +264,8 @@ def capturar(
         "avisos": [],
         "versiones": _versiones(contrato),
     }
+    if run := os.environ.get("GITHUB_RUN_ID"):  # con esto el workflow sabe si su ejecución dejó registro
+        registro["ejecucion"] = f"{run}-{os.environ.get('GITHUB_RUN_ATTEMPT', '1')}"
     alm = Almacen(datos)
     alm.preparar()
     ctx: dict = {"tmpdir": Path(tempfile.mkdtemp(prefix="cimiento_")), "staging": None, "coordenadas": {}}
@@ -546,14 +549,42 @@ def registrar(alm: Almacen, registro: dict) -> dict:
     """Escribe la línea de pipeline_runs (revisada contra PII) y devuelve exactamente esa línea."""
     problemas = privacidad.problemas_registro(registro)
     if problemas:
-        base = ("run_id", "tipo", "inicio_utc", "capture_date", "fin_utc", "duracion_s")
+        base = ("run_id", "ejecucion", "tipo", "inicio_utc", "capture_date", "fin_utc", "duracion_s")
         registro = {k: registro[k] for k in base if k in registro}
         registro |= {"estado": "error", "motivos": [f"E_REDACTADO: el registro contenía {problemas}"]}
     alm.registrar_ejecucion(registro)
     return json.loads(json.dumps(registro, ensure_ascii=False, sort_keys=True))
 
 
-# ---- liberación de cuarentenas ------------------------------------------------------------
+# ---- decisiones humanas: liberar cuarentenas y sustituir revisiones ---------------------------
+
+
+def comprobar_motivo(motivo: str | None) -> str:
+    motivo = (motivo or "").strip()
+    if not 3 <= len(motivo) <= 300 or privacidad.problemas_texto(motivo):
+        raise ErrorCaptura("E_MOTIVO", "el motivo debe tener 3-300 caracteres y ningún dato sensible")
+    return motivo
+
+
+def sustituir_revision(datos: Path, fecha: str, rev: int, motivo: str, *, ahora: dt.datetime | None = None) -> dict:
+    """Hace que cuente otra revisión válida de un día (D5). Solo añade una línea `supersede` a ops/."""
+    motivo = comprobar_motivo(motivo)
+    ahora = ahora or dt.datetime.now(dt.UTC)
+    alm = Almacen(datos)
+    alm.preparar()
+    with alm.cerrojo():
+        if alm.captura("bronze", fecha, rev) is None:
+            raise ErrorCaptura("E_NO_EXISTE", f"no hay ninguna revisión válida {rev} en esa fecha")
+        registro = {
+            "run_id": f"sustituir-{ahora.strftime('%Y%m%dT%H%M%SZ')}-{secrets.token_hex(3)}",
+            "tipo": "supersede",
+            "estado": "ok",
+            "capture_date": fecha,
+            "rev": rev,
+            "inicio_utc": ahora.isoformat(timespec="seconds"),
+            "motivos": [motivo],
+        }
+        return registrar(alm, registro)
 
 
 def liberar_cuarentena(
@@ -566,9 +597,7 @@ def liberar_cuarentena(
     """
     config = config or cargar_config()
     ahora = ahora or dt.datetime.now(dt.UTC)
-    motivo = (motivo or "").strip()
-    if not 3 <= len(motivo) <= 300 or privacidad.problemas_texto(motivo):
-        raise ErrorCaptura("E_MOTIVO", "el motivo debe tener 3-300 caracteres y ningún dato sensible")
+    motivo = comprobar_motivo(motivo)
     alm = Almacen(datos)
     alm.preparar()
     registro: dict = {

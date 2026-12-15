@@ -58,7 +58,7 @@ Aplicado en la rama `f2-arreglos-codex`:
   2. Una revisión posterior solo la reemplaza con una **sustitución explícita**: una línea en `ops/pipeline_runs.jsonl` con `tipo: supersede`, `estado: ok`, `capture_date`, `rev`, `inicio_utc` y `motivos`. Si hay varias para una fecha, manda la más reciente. Si apunta a una revisión que no es válida, el build falla.
   3. Cuarentena, error o ausencia de ejecución: día **desconocido**. No es presencia ni ausencia, y queda en `dias_captura` con su motivo.
 - **Por qué la primera:** relanzar la captura a mano no puede reescribir un día ya modelado (ni sus versiones, claves y eventos). Con «la última», el resultado dependería de cuántas veces se ejecutó. Corregir un día es posible, pero deja rastro.
-- **Consecuencias:** la mediana de cobertura de la captura también usa la primera del día. Todavía no hay orden de consola para registrar una sustitución: se añade la línea a mano en el repo de datos.
+- **Consecuencias:** la mediana de cobertura de la captura también usa la primera del día. La sustitución se registra con `python -m cimiento sustituir-revision` (desde F7).
 
 ## D6. Capa plata: SCD2 con dbt-duckdb (15/12/2026)
 
@@ -71,7 +71,7 @@ Aplicado en la rama `f2-arreglos-codex`:
 - **Barrio:** `barrio_id` y `version_cartografia` existen en el contrato, nulos hasta F5 (ver D8).
 - **Privacidad:** los tests de dbt solo informan de recuentos. No se usan claves primarias en la base, porque el error de DuckDB escribe el valor duplicado en el registro. `dbt show` y `--store-failures` sí mostrarían o guardarían filas: no se usan en CI ni en producción.
 - **Dependencias:** dbt Core 1.12 y dbt-duckdb en el extra `modelado`, dentro de `requirements/dev.lock`. `captura.lock` no cambia. Sin paquetes de dbt externos ni telemetría.
-- **Pendiente:** la frescura de la fuente (36 h, PLAN §3.3) se mide en F7 con la vigilancia; en CI los datos sintéticos tienen fechas fijas.
+- **Frescura** (36 h): la mide la vigilancia sobre el estado publicado (D10), no dbt; en CI los datos sintéticos tienen fechas fijas.
 
 ## D7. Arreglos de las pruebas adversariales de F3 (15/12/2026)
 
@@ -141,7 +141,7 @@ Las pruebas con fuentes malas (`tests/adversarial/`) encontraron cuatro fallos. 
 
 - Una edición al mes, con el mes cerrado: terminado y con `bajas_cerradas`.
 - Una única edición inicial provisional, para el lanzamiento, con el mes en curso marcado como `provisional`.
-- Nunca diaria. La captura y la construcción de la plata sí lo son; quien programe el despliegue (F7) debe aplicar esta cadencia, porque `exportar-oro` no la impone.
+- Nunca diaria. La captura y la construcción de la plata sí lo son; `exportar-oro` no impone esta cadencia; lo hace `edicion` (D10), que es lo que usa la tubería.
 
 ### Exportación
 
@@ -151,3 +151,36 @@ Las pruebas con fuentes malas (`tests/adversarial/`) encontraron cuatro fallos. 
 - Mismos datos y mismo código, mismos bytes: no hay fecha de generación, y `meta.json` lleva la de los datos.
 - **Contratos de dbt** obligatorios en toda la carpeta `oro`: cambiar una columna o su tipo rompe el build.
 - **`VERSION_REGLAS`:** `version_proceso` ya no usa la versión del paquete, sino la última que cambió las reglas de captura (0.3.0). Subir el paquete por otra capa no crea otra revisión del bronce. Quien cambie lo que la captura acepta o guarda tiene que subirla.
+
+## D10. Producción: publicación, cadencia y vigilancia (F7, 15/12/2026)
+
+- **Dos trabajos en el repo privado.** `capturar` termina subiendo la captura; `modelar` empieza después, en otra máquina y con sus propias dependencias (`requirements/modelado.lock`). Un fallo de dbt no puede perder una captura. Del modelado solo se guarda una línea en `ops/calidad.jsonl`: la base es privada y se borra.
+- **Subida sin pérdidas** (`cimiento.subida`): los trabajos parten del `main` actual, no del commit del evento. Si el push se rechaza, se rehace el mismo cambio sobre el `main` y la `geo` que haya, hasta 4 intentos. Solo sabe añadir ficheros y líneas de `ops/`; si tuviera que pisar algo, el commit va a una rama `rescate/...` del repo privado, sin coordenadas. A `geo` solo se añade lo que la ejecución aportó: lo que alguien haya borrado no vuelve.
+- **Toda ejecución deja rastro:** cada registro lleva `ejecucion` (`<run_id>-<run_attempt>`). El segundo trabajo comprueba, antes de instalar nada, que la de la captura esté en `main`; si no, anota un error. No cubre un fallo al descargar los propios repos: de eso avisa la vigilancia.
+- **Tres repos.** Lo publicable va a `cimiento-publico`, que solo contiene `estado.json`, los tres JSON del oro y, mantenidos a mano, `README.md` y `LICENSE`. El repo privado escribe en él con una clave de despliegue limitada a ese repo. Se descartó un token personal: alcanza más repos y caduca.
+  - Un paso prepara y comprueba el commit (lista blanca de ficheros, esquemas, privacidad, deducción y que el oro sea el de la edición declarada) sin tener la clave. El siguiente tiene la clave y solo hace `git push`, con la huella de host de GitHub fijada.
+  - Sin clave, el resto funciona y queda un aviso.
+- **`estado.json`** (`contracts/estado/v1/`): se genera a diario, también si la captura o el modelado fallan. No lleva recuentos de alojamientos ni motivos: un total diario mostraría movimientos de una sola vivienda. `calidad` cuenta tests, no filas.
+  - `ultimo_exito_utc` es la hora de la última **captura** válida que además pasó el modelado. Repetir el modelado de una captura vieja no la rejuvenece.
+  - Con varias ejecuciones el mismo día cuenta la mejor (`ok`, `sin_cambios`, `cuarentena`, `error`). Un día pasado cambia a `ok` si se libera su cuarentena.
+
+### Cadencia de las ediciones
+
+- **Mes cerrado:** tiene `bajas_cerradas`, es decir, hay dos observaciones válidas posteriores a la última del mes (`n_ausencias - 1`), que por definición son de un mes posterior. No hay margen en días: si la fuente no responde, no se sabe si las ausencias del mes eran bajas, y esperar no lo aclara. Lo normal es que diciembre cierre el 2 de enero.
+- **La edición mensual termina en su mes.** Las observaciones posteriores solo sirven para cerrar las bajas (variable `oro_hasta_mes` de dbt). Incluir los primeros días del mes siguiente permitiría comparar el 31 con el 2, que es una comparación casi diaria.
+- **Si se cierran varios meses a la vez,** sale una edición con el último; los anteriores van dentro.
+- **Provisional:** una sola, solo si no hay ninguna edición ni ningún mes cerrado, solo con el primer mes de la historia y solo si faltan al menos 7 días para que acabe. Con menos margen, la diferencia con la definitiva mostraría movimientos de pocos días. Para diciembre de 2026, el último día con margen es el 24; después, la primera edición será la mensual.
+- **No se regenera.** Cada edición se guarda en `ediciones/mes=AAAA-MM/rev=NN/` del repo privado y se anota en `ops/ediciones.jsonl` antes de publicarse. Publicar es copiarla, así que cada día se suben los mismos bytes. Rehacer la vigente exige `--rehacer --motivo`, que queda registrado.
+
+### Vigilancia
+
+- Un workflow del repo público de código lee `estado.json` cada 6 h. Si el último éxito supera 36 h, o el fichero falta, no cumple su esquema entero o lleva fechas imposibles o futuras (margen de reloj: 10 min), abre un issue `pipeline-fallo`. No abre otro mientras siga abierto, y lo cierra al recuperarse. Solo cuentan los issues con su marca y escritos por `github-actions[bot]`. Sustituye a la función de Netlify del plan: no necesita ningún secreto, solo el `GITHUB_TOKEN` con `issues: write`.
+- Está fuera de la tubería para avisar aunque esta no llegue a arrancar. El issue solo lleva textos propios y fechas validadas, nunca contenido del fichero.
+- Mientras `cimiento-publico` no exista, no hace nada. Con la variable `VIGILANCIA_ACTIVA` a `true`, que no exista también es un fallo.
+- **Límite:** GitHub desactiva los cron de un repo público tras 60 días sin actividad, y nadie vigila al vigilante. Se mitiga con una revisión semanal (`docs/operacion.md`).
+
+### Qué no cubre
+
+- La comparación entre ediciones mensuales y los demás límites de D9 siguen igual.
+- Sin edición nueva, el oro publicado puede quedarse atrás con `estado.json` en verde: por ejemplo, si `edicion` falla por deducción. El trabajo termina en rojo y llega un correo, pero no se abre issue.
+- El historial de `cimiento-publico` conserva todas las ediciones y todos los estados.

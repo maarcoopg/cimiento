@@ -16,6 +16,7 @@ instalar:
 
 bloquear:
 	uv pip compile pyproject.toml --extra build --generate-hashes --python-version 3.13 --universal -o requirements/captura.lock
+	uv pip compile pyproject.toml --extra modelado --extra build -c requirements/dev.lock --generate-hashes --python-version 3.13 --universal -o requirements/modelado.lock
 	uv pip compile pyproject.toml --extra dev --extra modelado --extra build --generate-hashes --python-version 3.13 --universal -o requirements/dev.lock
 	$(PY) -m pre_commit install
 
