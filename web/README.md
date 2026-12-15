@@ -1,0 +1,23 @@
+# Web de Cimiento
+
+Web estática (Vite, TypeScript, sin librerías en el navegador) que lee al abrirse los JSON publicados en
+`maarcoopg/cimiento-publico`: `ciudad.json`, `barrios.json`, `meta.json` y `estado.json`.
+
+```bash
+npm ci
+npm run dev        # http://localhost:5188, con datos de ejemplo rotulados
+npm run ejemplo    # http://localhost:5189, construida y con la misma CSP que producción
+npm test
+npm run build      # dist/: solo acepta datos publicados; falla si se cuela algo de ejemplo
+```
+
+Con datos de ejemplo se elige la situación con `?caso=`: `lanzamiento` (por defecto), `meses`, `viejo`, `corrupto`,
+`mezclado`, `ausente` o `sin-estado`.
+
+- **Origen de los datos:** `VITE_DATOS_URL` al construir. Si cambia, hay que cambiar `connect-src` en `netlify.toml`.
+- **Antes de pintar:** cada fichero se valida (`src/contrato.ts`) y `ciudad.json` y `barrios.json` deben coincidir con las
+  huellas de `meta.json`. Si algo falla, sale un mensaje y ninguna cifra.
+- **Datos de ejemplo:** los genera la propia tubería con datos sintéticos (`ejemplo/generar.py`); `estado.json` lo simula
+  `ejemplo/servidor.ts`.
+- **Mapa:** `src/mapa/barrios.json` sale de la cartografía del repositorio con `scripts/generar_mapa.py`.
+- **Netlify:** el directorio base del sitio es `web/`.
