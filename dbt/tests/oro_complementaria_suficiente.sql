@@ -1,5 +1,5 @@
 -- Con el total publicado, las celdas suprimidas de un mes son ninguna o al menos tres, y lo que
--- suman llega al mínimo. El ataque completo está en src/cimiento/deduccion.py.
+-- suman llega al mínimo. El ataque completo está en src/collacion/deduccion.py.
 with barrios as (
     select
         c.mes,

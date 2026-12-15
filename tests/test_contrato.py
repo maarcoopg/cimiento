@@ -6,10 +6,10 @@ import json
 
 import duckdb
 
-from cimiento import contrato as contrato_mod
-from cimiento import fuente
-from cimiento.cli import main
-from cimiento.perfil import perfilar
+from collacion import contrato as contrato_mod
+from collacion import fuente
+from collacion.cli import main
+from collacion.perfil import perfilar
 from tests.conftest import EMAIL_FALSO, TELEFONO_FALSO, escribir_json, generar_filas
 
 PROHIBIDAS = {"holder", "email", "phone", "mobile", "url", "establishment_address", "catastral_ref"}
@@ -63,8 +63,8 @@ def test_cli_perfilar_local(fuente_sintetica, tmp_path):
 
 def test_dbt_y_python_normalizan_igual_el_codigo():
     """La macro de dbt es literalmente la expresión de Python: no pueden divergir sin que esto falle."""
-    from cimiento import contrato as contrato_mod
+    from collacion import contrato as contrato_mod
 
-    macros = (contrato_mod.raiz() / "dbt" / "macros" / "cimiento.sql").read_text(encoding="utf-8")
+    macros = (contrato_mod.raiz() / "dbt" / "macros" / "collacion.sql").read_text(encoding="utf-8")
     cuerpo = macros.split("macro codigo_normalizado(columna) -%}")[1].split("{%- endmacro")[0].strip()
     assert cuerpo.replace("{{ columna }}", "registration_code") == contrato_mod.expresion_codigo()

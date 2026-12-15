@@ -1,4 +1,4 @@
-"""Contenido del repo público `cimiento-publico`: `estado.json` y la edición vigente del oro.
+"""Contenido del repo público `collacion-publico`: `estado.json` y la edición vigente del oro.
 
 Solo prepara y comprueba ficheros en un directorio. El commit y el push los hace el workflow, el
 único que ve la clave y solo en el paso que sube (datos-plantilla/.github/workflows/captura.yml).
@@ -11,9 +11,9 @@ import json
 import shutil
 from pathlib import Path
 
-from cimiento import ediciones, estado, oro
-from cimiento.almacen import Almacen
-from cimiento.errores import ErrorCaptura
+from collacion import ediciones, estado, oro
+from collacion.almacen import Almacen
+from collacion.errores import ErrorCaptura
 
 ESTADO = "estado.json"
 ORO = tuple(f"oro/{n}" for n in ediciones.FICHEROS)

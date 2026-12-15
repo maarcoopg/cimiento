@@ -29,7 +29,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from cimiento.errores import ErrorCaptura
+from collacion.errores import ErrorCaptura
 
 FUENTE = "openrta"
 ZONAS = {"bronze": Path("bronze") / FUENTE, "quarantine": Path("quarantine") / FUENTE}

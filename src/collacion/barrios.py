@@ -21,11 +21,11 @@ import numpy as np
 import pyarrow as pa
 import shapely
 
-import cimiento
-from cimiento import cartografia, contrato, errores, fuente, geo, privacidad
-from cimiento.almacen import Almacen, Captura, ruta_asignacion
-from cimiento.cartografia import Cartografia
-from cimiento.errores import ErrorCaptura
+import collacion
+from collacion import cartografia, contrato, errores, fuente, geo, privacidad
+from collacion.almacen import Almacen, Captura, ruta_asignacion
+from collacion.cartografia import Cartografia
+from collacion.errores import ErrorCaptura
 
 COLUMNAS = ("codigo", "barrio_id", "estado")
 ASIGNADO = "asignado"
@@ -114,7 +114,7 @@ def _asignar_captura(
             "sha256": fuente.sha256_fichero(parquet),
             **recuento,
             "versiones": {
-                "cimiento": cimiento.__version__,
+                "collacion": collacion.__version__,
                 "shapely": shapely.__version__,
                 "geos": shapely.geos_version_string,
             },
@@ -151,7 +151,7 @@ def completar(
     res: dict = {"version_cartografia": cart.version, "calculadas": 0}
     fallos: list[str] = []
     sin_remedio = 0
-    with tempfile.TemporaryDirectory(prefix="cimiento_barrios_") as tmp:
+    with tempfile.TemporaryDirectory(prefix="collacion_barrios_") as tmp:
         for c in pendientes:
             clave = (c.fecha, c.rev)
             try:

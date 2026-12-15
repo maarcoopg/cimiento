@@ -17,9 +17,9 @@ import duckdb
 import jinja2
 import pytest
 
-import cimiento
-from cimiento import captura, cli, deduccion, oro
-from cimiento.errores import ErrorCaptura
+import collacion
+from collacion import captura, cli, deduccion, oro
+from collacion.errores import ErrorCaptura
 from tests.conftest import fila
 from tests.sinteticos import BARRIOS_ORO, SANTA_CRUZ, construir, construir_oro, ejecutar_fecha
 from tests.test_plata import RAIZ, construir_plata, consulta, dbt, fallidos
@@ -230,8 +230,8 @@ def test_el_cuadre_de_movimientos_detecta_un_termino_que_falta(tmp_path):
         con.execute("update movimientos_mes set reapariciones = 1")
     orden = [sys.executable, "-m", "dbt.cli.main", "test", "--select", "movimientos_cuadran"]
     env = os.environ | {
-        "CIMIENTO_DATOS": str(datos),
-        "CIMIENTO_PLATA": str(plata / "plata.duckdb"),
+        "COLLACION_DATOS": str(datos),
+        "COLLACION_PLATA": str(plata / "plata.duckdb"),
         "DBT_TARGET_PATH": str(plata / "target"),
         "DBT_LOG_PATH": str(plata / "logs"),
     }
@@ -262,7 +262,7 @@ def test_ausentes_suprimidos_del_mes_anterior_arrastran_al_siguiente(tmp_path):
 
 def macro(nombre: str, *args) -> str:
     """El SQL de un macro de dbt, sin dbt: se prueba la regla real, no una copia."""
-    texto = (RAIZ / "dbt" / "macros" / "cimiento.sql").read_text(encoding="utf-8")
+    texto = (RAIZ / "dbt" / "macros" / "collacion.sql").read_text(encoding="utf-8")
     plantilla = jinja2.Environment().from_string(texto, globals={"var": {"min_celda": 5}.__getitem__})
     return str(getattr(plantilla.module, nombre)(*args))
 
@@ -411,7 +411,7 @@ def test_meta_con_atribuciones_y_huellas(exportado):
     textos = [a["atribucion"] for a in meta["atribuciones"] + meta["cartografias"]]
     assert all("CC BY 4.0" in t for t in textos)
     assert "Junta de Andalucía" in textos[0] and "IDE.SEVILLA" in textos[1]
-    assert meta["versiones"]["cimiento"] == cimiento.__version__ and meta["parametros"]["min_celda"] == 5
+    assert meta["versiones"]["collacion"] == collacion.__version__ and meta["parametros"]["min_celda"] == 5
     assert meta["ficheros"]["barrios.json"]["bytes"] == (exportado / "barrios.json").stat().st_size
 
 
@@ -525,8 +525,8 @@ def test_cambiar_un_tipo_rompe_el_build(base, datos_oro, tmp_path):
     salida.mkdir()
     shutil.copy(base / "plata.duckdb", salida)
     env = os.environ | {
-        "CIMIENTO_DATOS": str(datos_oro),
-        "CIMIENTO_PLATA": str(salida / "plata.duckdb"),
+        "COLLACION_DATOS": str(datos_oro),
+        "COLLACION_PLATA": str(salida / "plata.duckdb"),
         "DBT_TARGET_PATH": str(salida / "target"),
         "DBT_LOG_PATH": str(salida / "logs"),
         "PYTHONUTF8": "1",
@@ -553,7 +553,7 @@ def test_cambiar_un_tipo_rompe_el_build(base, datos_oro, tmp_path):
 def test_sin_catalogo_de_barrios_el_build_falla(tmp_path, monkeypatch):
     """Sin catálogo no habría barrios a cero y su ausencia los delataría."""
     datos = construir_oro(tmp_path / "datos", "2026-01-14")
-    monkeypatch.setenv("CIMIENTO_CARTOGRAFIA", str(tmp_path / "no-existe"))
+    monkeypatch.setenv("COLLACION_CARTOGRAFIA", str(tmp_path / "no-existe"))
     assert dbt(datos, tmp_path / "p").returncode != 0
     assert "barrios_en_catalogo" in fallidos(tmp_path / "p")
 
@@ -561,5 +561,5 @@ def test_sin_catalogo_de_barrios_el_build_falla(tmp_path, monkeypatch):
 def test_subir_la_version_no_reevalua_el_bronce(monkeypatch):
     antes = captura.version_proceso({"version": 1})
     assert antes == "contrato-v1+cimiento-0.3.0"  # la de las capturas ya archivadas
-    monkeypatch.setattr(cimiento, "__version__", "9.9.9")
+    monkeypatch.setattr(collacion, "__version__", "9.9.9")
     assert captura.version_proceso({"version": 1}) == antes

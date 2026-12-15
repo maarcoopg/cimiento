@@ -28,9 +28,9 @@ from pathlib import Path
 import shapely
 from shapely.geometry import mapping, shape
 
-import cimiento
-from cimiento import fuente, privacidad
-from cimiento.errores import ErrorCaptura
+import collacion
+from collacion import fuente, privacidad
+from collacion.errores import ErrorCaptura
 
 CRS = "EPSG:25830"
 FICHERO = "barrios.geojson"
@@ -133,7 +133,7 @@ def validar(contenido: bytes, cfg: dict) -> tuple[tuple[str, ...], tuple[shapely
 
 
 def directorio(cfg: dict) -> Path:
-    return cimiento.raiz() / cfg["directorio"]
+    return collacion.raiz() / cfg["directorio"]
 
 
 def ordenes_activacion(cfg: dict) -> dict[str, int]:
@@ -202,7 +202,7 @@ def descargar(cfg: dict) -> dict:
     o = cfg["origen"]
     politica = fuente.Politica(frozenset(o["hosts_permitidos"]), 5)
     url_capa = f"{o['url_capa']}/query?where=1%3D1&outFields=Barrio,DISTRITO,DISTRITO_N&outSR=25830&f=geojson"
-    with tempfile.TemporaryDirectory(prefix="cimiento_barrios_") as tmp:
+    with tempfile.TemporaryDirectory(prefix="collacion_barrios_") as tmp:
 
         def pedir(url: str) -> tuple[dict, str]:
             ruta = Path(tmp) / "respuesta.json"

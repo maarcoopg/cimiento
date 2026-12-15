@@ -13,9 +13,9 @@ import datetime as dt
 import sys
 from pathlib import Path
 
-from cimiento import cartografia, fuente
-from cimiento.almacen import Almacen
-from cimiento.captura import capturar, cargar_config
+from collacion import cartografia, fuente
+from collacion.almacen import Almacen
+from collacion.captura import capturar, cargar_config
 from tests.conftest import escribir_json, fila
 
 CASOS = (

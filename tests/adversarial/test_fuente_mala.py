@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from cimiento.cli import main
+from collacion.cli import main
 from tests.adversarial.util import auditar_datos, base_buena, dia, ejecutar, n_bronce, n_cuarentena, runs
 from tests.conftest import generar_filas
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from cimiento.cli import main
+from collacion.cli import main
 from tests.adversarial.util import base_buena, dia, ejecutar, n_bronce, n_cuarentena, runs
 from tests.conftest import CELDAS_BASE, generar_filas
 

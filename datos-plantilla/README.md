@@ -1,8 +1,8 @@
-# Plantilla del repositorio privado de datos (`cimiento-datos`)
+# Plantilla del repositorio privado de datos (`collacion-datos`)
 
 Estos ficheros no se usan en el repo de código: se copian al repositorio **privado** de datos, donde vive la tubería diaria (decisiones D2 y D10 en `docs/decisiones.md`). La operación del día a día está en `docs/operacion.md`.
 
-| Fichero | Destino en `cimiento-datos` |
+| Fichero | Destino en `collacion-datos` |
 |---|---|
 | `.github/workflows/captura.yml` | `.github/workflows/captura.yml` |
 | `.gitignore` | `.gitignore` (la propia captura lo crea si falta) |
@@ -26,35 +26,35 @@ rama geo (huérfana)            geo/capture_date=.../rev=NN/geo.parquet: coorden
 - Una re-ejecución el mismo día con una fuente distinta crea `rev` nueva; si la fuente y la versión de procesamiento no han cambiado se registra `sin_cambios` y no se crea nada. Si coinciden con una captura en cuarentena, la ejecución sigue en cuarentena (salida 3) hasta liberarla.
 - La rama `geo` se reescribe como un único commit en cada ejecución (capturas nuevas, reparación de la última válida, caducidad a 90 días) y se sube en el mismo push atómico que `main`, con `--force-with-lease` sobre el SHA remoto leído al empezar. Si alguna de las dos ha cambiado, se combina (`docs/operacion.md`, «Rama de rescate»). Los commits antiguos quedan inalcanzables y GitHub los purga a su ritmo.
 
-- El barrio de los alojamientos de la capital se asigna en cada ejecución, sin guardar coordenadas en `main`. Si falla, la captura sigue siendo válida, queda un aviso en `ops/pipeline_runs.jsonl` y la siguiente ejecución lo repara (margen: los 90 días que duran las coordenadas). A mano: `python -m cimiento asignar-barrios --datos .` y commit.
+- El barrio de los alojamientos de la capital se asigna en cada ejecución, sin guardar coordenadas en `main`. Si falla, la captura sigue siendo válida, queda un aviso en `ops/pipeline_runs.jsonl` y la siguiente ejecución lo repara (margen: los 90 días que duran las coordenadas). A mano: `python -m collacion asignar-barrios --datos .` y commit.
 
 ## Liberar una cuarentena
 
 Tras revisar el motivo (`quarantine/.../manifest.json`), si el cambio es real:
 
 ```bash
-python -m cimiento liberar-cuarentena --datos . --fecha AAAA-MM-DD --rev NN --motivo "explicación breve"
+python -m collacion liberar-cuarentena --datos . --fecha AAAA-MM-DD --rev NN --motivo "explicación breve"
 ```
 
 Crea una revisión válida nueva con `liberada_de` y el motivo, deja la cuarentena intacta y registra la liberación en `ops/pipeline_runs.jsonl`. Después, commit y push de `main` y `geo` (mismo comando atómico que el workflow).
 
 ## Puesta en marcha
 
-1. Crear el repositorio privado `cimiento-datos` (vacío) en GitHub.
+1. Crear el repositorio privado `collacion-datos` (vacío) en GitHub.
 2. Escribir en `codigo.ref` el SHA del commit de `main` del repo de código que se quiere ejecutar y hacer commit.
 3. Subir el repo local ya inicializado: `git remote add origin <url>`, `git push -u origin main` y `git push origin geo`.
 4. Comprobar en *Settings > Actions > General* que los workflows pueden usar el `GITHUB_TOKEN` con escritura (el workflow pide `contents: write`).
 5. Lanzar una vez a mano (*Actions > captura-diaria > Run workflow*) y revisar `ops/pipeline_runs.jsonl`.
-6. Para publicar, dar de alta la clave `CIMIENTO_PUBLICO_CLAVE` (`docs/operacion.md`). Sin ella, todo lo demás funciona.
+6. Para publicar, dar de alta la clave `COLLACION_PUBLICO_CLAVE` (`docs/operacion.md`). Sin ella, todo lo demás funciona.
 
 ## Qué código se ejecuta (`codigo.ref`)
 
-El workflow nunca ejecuta la rama `main` del repo de código tal como esté: lee `codigo.ref` (un SHA de 40 caracteres) y descarga exactamente ese commit de `maarcoopg/cimiento`, que debe ser público. Así un cambio en el código no llega a la captura hasta que alguien lo revisa y lo fija aquí.
+El workflow nunca ejecuta la rama `main` del repo de código tal como esté: lee `codigo.ref` (un SHA de 40 caracteres) y descarga exactamente ese commit de `maarcoopg/collacion`, que debe ser público. Así un cambio en el código no llega a la captura hasta que alguien lo revisa y lo fija aquí.
 
 Tras cada fusión revisada en el repo de código:
 
 ```bash
-git -C ../cimiento rev-parse origin/main > codigo.ref   # o copiar el SHA desde GitHub
+git -C ../collacion rev-parse origin/main > codigo.ref   # o copiar el SHA desde GitHub
 git add codigo.ref && git commit -m "código: fijar <sha corto>" && git push
 ```
 

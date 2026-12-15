@@ -10,8 +10,8 @@ import statistics
 
 import duckdb
 
-from cimiento import contrato as contrato_mod
-from cimiento.errores import nombres_seguros
+from collacion import contrato as contrato_mod
+from collacion.errores import nombres_seguros
 
 SEP = "|"
 

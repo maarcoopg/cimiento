@@ -2,7 +2,7 @@
 
 La base que construye es privada y se borra. Queda una línea en `ops/calidad.jsonl` con recuentos de
 tests (nunca de alojamientos), los nombres de los que fallan, la captura modelada y qué mes está
-cerrado, que es lo que necesitan `cimiento.ediciones` y `cimiento.estado`.
+cerrado, que es lo que necesitan `collacion.ediciones` y `collacion.estado`.
 """
 
 from __future__ import annotations
@@ -16,10 +16,10 @@ from pathlib import Path
 
 import duckdb
 
-import cimiento
-from cimiento import cartografia, errores, oro
-from cimiento.almacen import Almacen
-from cimiento.captura import cargar_config, sha_codigo
+import collacion
+from collacion import cartografia, errores, oro
+from collacion.almacen import Almacen
+from collacion.captura import cargar_config, sha_codigo
 
 CALIDAD = "calidad.jsonl"
 OBSERVADA = ("ok", "sin_cambios")
@@ -83,10 +83,10 @@ def modelar(datos: Path, *, ahora: dt.datetime | None = None) -> dict:
         "motivos": [],
         "captura_run_id": captura.get("run_id"),
         "captura_utc": captura.get("fin_utc") or captura.get("inicio_utc"),
-        "versiones": {"cimiento": cimiento.__version__, "codigo_sha": sha_codigo()},
+        "versiones": {"collacion": collacion.__version__, "codigo_sha": sha_codigo()},
     }
     with alm.cerrojo():
-        with tempfile.TemporaryDirectory(prefix="cimiento_modelado_", ignore_cleanup_errors=True) as tmp:
+        with tempfile.TemporaryDirectory(prefix="collacion_modelado_", ignore_cleanup_errors=True) as tmp:
             trabajo = Path(tmp)
             try:
                 base = oro.construir(datos, trabajo, cartografia.directorio(cargar_config()["barrios"]))

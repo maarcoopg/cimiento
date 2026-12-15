@@ -6,10 +6,10 @@ import json
 
 import pytest
 
-from cimiento import captura
-from cimiento.almacen import Almacen
-from cimiento.cli import main
-from cimiento.errores import ErrorCaptura
+from collacion import captura
+from collacion.almacen import Almacen
+from collacion.cli import main
+from collacion.errores import ErrorCaptura
 from tests.adversarial.test_cobertura_mala import celdas
 from tests.adversarial.util import auditar_datos, base_buena, dia, ejecutar, n_bronce, n_cuarentena, runs
 from tests.conftest import generar_filas

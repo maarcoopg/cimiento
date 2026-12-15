@@ -1,8 +1,10 @@
-# Cimiento
+# Collación
 
-Tubería diaria de datos abiertos sobre las viviendas turísticas de Sevilla.
+Tubería diaria de datos abiertos sobre las viviendas turísticas de Sevilla. Una collación es el nombre antiguo de cada barrio de la ciudad, agrupado en torno a su parroquia.
 
-**El problema.** La Junta de Andalucía publica el registro de alojamientos turísticos como una foto del día: dice qué hay hoy, no qué había ayer ni qué ha desaparecido. Cimiento guarda cada día esa foto, comprueba que es fiable y reconstruye la historia: altas, cambios y bajas. Lo que publica son totales mensuales, de la ciudad y por barrio, nunca una vivienda concreta.
+**Web:** <https://collacion.netlify.app> · **Datos:** [`collacion-publico`](https://github.com/maarcoopg/collacion-publico)
+
+**El problema.** La Junta de Andalucía publica el registro de alojamientos turísticos como una foto del día: dice qué hay hoy, no qué había ayer ni qué ha desaparecido. Collación guarda cada día esa foto, comprueba que es fiable y reconstruye la historia: altas, cambios y bajas. Lo que publica son totales mensuales, de la ciudad y por barrio, nunca una vivienda concreta.
 
 **La escala.** La fuente trae 179.273 registros (333 MB de JSON). El 14/12/2026 había 9.494 viviendas turísticas en Sevilla capital, y el 99,19 % quedó asignado a un barrio.
 
@@ -23,7 +25,7 @@ flowchart TD
     J --> G[Vigilancia independiente]
 ```
 
-**Estado (15/12/2026).** El código cubre todo el recorrido. Todavía no se publican datos ni está desplegada la web: hoy se ve con la demo.
+**Estado (15/12/2026).** En marcha desde diciembre de 2026, con una captura programada al día: el estado se publica a diario y los totales por barrio una vez al mes. La primera edición es provisional, porque diciembre no ha terminado.
 
 ## Decisiones de ingeniería
 
@@ -38,8 +40,8 @@ flowchart TD
 Hacen falta Git, Python 3.13 (el script admite desde 3.12, pero solo se prueba con 3.13) y, para la web, [Node](https://nodejs.org) 22.18 o posterior. Ni claves ni datos: todo es sintético.
 
 ```bash
-git clone https://github.com/maarcoopg/cimiento.git
-cd cimiento
+git clone https://github.com/maarcoopg/collacion.git
+cd collacion
 python scripts/demo.py      # en macOS y Linux: python3 scripts/demo.py
 ```
 
@@ -56,7 +58,7 @@ Para trabajar en el código o lanzar las pruebas: [`docs/desarrollo.md`](docs/de
 
 | Ruta | Qué hay |
 |---|---|
-| [`src/cimiento/`](src/cimiento) | Captura, contrato, cuarentena, barrios, exportación, publicación y vigilancia |
+| [`src/collacion/`](src/collacion) | Captura, contrato, cuarentena, barrios, exportación, publicación y vigilancia |
 | [`dbt/`](dbt) | Modelos de plata y oro, con sus tests |
 | [`contracts/`](contracts) | Contrato de la fuente y esquemas de lo que se publica |
 | [`cartografia/`](cartografia) | Capa oficial de barrios, versionada por su hash |

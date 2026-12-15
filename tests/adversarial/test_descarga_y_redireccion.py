@@ -8,7 +8,7 @@ import json
 import pytest
 import requests
 
-from cimiento import captura, fuente
+from collacion import captura, fuente
 from tests.adversarial.util import auditar_datos, dia, n_bronce, runs
 from tests.conftest import generar_filas
 
@@ -232,7 +232,7 @@ def test_sin_hosts_en_la_configuracion_no_se_descarga(datos, monkeypatch):
 
 
 def test_hosts_permitidos_son_los_del_contrato():
-    from cimiento.contrato import cargar_contrato
+    from collacion.contrato import cargar_contrato
 
     origen = cargar_contrato()["source"]
     politica = fuente.Politica.desde_config(captura.cargar_config())

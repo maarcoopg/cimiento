@@ -16,7 +16,7 @@ const estado = () => ({
     { fecha: '2026-12-16', estado: 'cuarentena' },
   ],
   calidad: { pasados: 10, avisos: 0, fallos: 0 },
-  versiones: { cimiento: '0.4.0', codigo_sha: '9528b77' },
+  versiones: { collacion: '0.4.0', codigo_sha: '9528b77' },
   oro: { edicion: null, provisional: false },
 });
 

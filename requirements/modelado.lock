@@ -247,7 +247,7 @@ dbt-core==1.12.8 \
     --hash=sha256:5cd58670a722bd69a013fd11424f980c7627d97394e4255d88aa953e980061f9
     # via
     #   -c requirements/dev.lock
-    #   cimiento (pyproject.toml)
+    #   collacion (pyproject.toml)
     #   dbt-duckdb
 dbt-core-experimental-parser==2.0.15 \
     --hash=sha256:43f3f3aaef835d2e14a6eeacd97a4b2955361c92b0e1b892740600ecd1eb5cfd
@@ -259,7 +259,7 @@ dbt-duckdb==1.12.0 \
     --hash=sha256:dec5ae86a5e87d0939a64d7725aa4a909c85f037f6d53dc4f0979bd3c7a41ed8
     # via
     #   -c requirements/dev.lock
-    #   cimiento (pyproject.toml)
+    #   collacion (pyproject.toml)
 dbt-extractor==0.6.0 \
     --hash=sha256:05bcfab7ebd70296ceb31742e8333ba66a2c939de44e61a7088bebafa939aaf6 \
     --hash=sha256:080fd1edf123926ed97929c65a75874d0fea687ccd5d3ebbc9e81b339f099604 \
@@ -312,7 +312,7 @@ duckdb==2.0.1 \
     --hash=sha256:f9458590d4f88d3c862393e3f709c097dc61dcb68533cc895b5d91545736bed6
     # via
     #   -c requirements/dev.lock
-    #   cimiento (pyproject.toml)
+    #   collacion (pyproject.toml)
     #   dbt-duckdb
 idna==3.22 \
     --hash=sha256:136575f565152762663bf6bd8c7f11b78fc2e31c9b7bc2305c5a7bc61b7788ed \
@@ -346,7 +346,7 @@ jsonschema==4.26.0 \
     --hash=sha256:d489f15263b8d200f8387e64b4c3a75f06629559fb73deb8fdfb525f2dab50ce
     # via
     #   -c requirements/dev.lock
-    #   cimiento (pyproject.toml)
+    #   collacion (pyproject.toml)
     #   dbt-common
     #   dbt-core
     #   metricflow
@@ -816,7 +816,7 @@ pyarrow==26.0.1 \
     --hash=sha256:f71221bbc7707e3fad920d0478db9350791d4714ec445299ee0d56559fbc156c
     # via
     #   -c requirements/dev.lock
-    #   cimiento (pyproject.toml)
+    #   collacion (pyproject.toml)
 pydantic==2.14.4 \
     --hash=sha256:653a2ad9f6d8858529c77c72717d0ea991d6c6837fe683246b2f4b2bbfc3fadc \
     --hash=sha256:7c19f1d46f8accf55a4617a6116e1ade64840870f397b846a2c53fb9019414ba
@@ -1078,7 +1078,7 @@ pyyaml==6.0.5 \
     --hash=sha256:ffdb7956c5bca882b520fa9c5a1e48393211028b32bd2220b10f26d001d7ae03
     # via
     #   -c requirements/dev.lock
-    #   cimiento (pyproject.toml)
+    #   collacion (pyproject.toml)
     #   dbt-core
     #   metricflow
 rapidfuzz==3.14.7 \
@@ -1214,7 +1214,7 @@ requests==2.34.2 \
     --hash=sha256:f288924cae4e29463698d6d60bc6a4da69c89185ad1e0bcc4104f584e960b9ed
     # via
     #   -c requirements/dev.lock
-    #   cimiento (pyproject.toml)
+    #   collacion (pyproject.toml)
     #   dbt-common
     #   dbt-core
     #   snowplow-tracker
@@ -1356,7 +1356,7 @@ setuptools==80.9.0 \
     --hash=sha256:f36b47402ecde768dbfafc46e8e4207b4360c654f1f3bb84475f0a28628fb19c
     # via
     #   -c requirements/dev.lock
-    #   cimiento (pyproject.toml)
+    #   collacion (pyproject.toml)
 shapely==2.2.0 \
     --hash=sha256:000c0ce2a3ba49427e6288b7add9de5d8525d4e65d6ebc8840103040d4d57b86 \
     --hash=sha256:0a63e6b68ec785ef3aae3935c4aa9fb8edccced94e23c79d5d85276442c60859 \
@@ -1424,7 +1424,7 @@ shapely==2.2.0 \
     --hash=sha256:ff9e87b534edf35af65758fafb31ad3b797354cba9323899e263f450c69a2ff2
     # via
     #   -c requirements/dev.lock
-    #   cimiento (pyproject.toml)
+    #   collacion (pyproject.toml)
 six==1.17.0 \
     --hash=sha256:4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274 \
     --hash=sha256:ff70335d468e7eb6ec65b95b99d3a2836546063f63acc5171de367e834932a81

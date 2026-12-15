@@ -1,4 +1,4 @@
-"""Línea de órdenes: `python -m cimiento <orden>`."""
+"""Línea de órdenes: `python -m collacion <orden>`."""
 
 from __future__ import annotations
 
@@ -12,14 +12,14 @@ from pathlib import Path
 
 import duckdb
 
-from cimiento import contrato as contrato_mod
-from cimiento import fuente
-from cimiento.perfil import perfilar
+from collacion import contrato as contrato_mod
+from collacion import fuente
+from collacion.perfil import perfilar
 
 
 def orden_perfilar(args: argparse.Namespace) -> int:
     """Perfil agregado de la fuente (F0). Solo recuentos: nunca filas ni códigos."""
-    from cimiento.captura import cargar_config
+    from collacion.captura import cargar_config
 
     contrato = contrato_mod.cargar_contrato()
     tmpdir = None
@@ -63,7 +63,7 @@ def _imprimir(registro: dict) -> None:
 
 
 def orden_capturar(args: argparse.Namespace) -> int:
-    from cimiento.captura import capturar
+    from collacion.captura import capturar
 
     descargador = consultas = None
     if args.local:
@@ -81,14 +81,14 @@ def orden_capturar(args: argparse.Namespace) -> int:
 
 
 def orden_importar_f0(args: argparse.Namespace) -> int:
-    from cimiento.captura import importar_captura_f0
+    from collacion.captura import importar_captura_f0
 
     _imprimir(importar_captura_f0(args.datos, args.desde))
     return 0
 
 
 def orden_liberar(args: argparse.Namespace) -> int:
-    from cimiento.captura import liberar_cuarentena
+    from collacion.captura import liberar_cuarentena
 
     registro = liberar_cuarentena(args.datos, args.fecha, args.rev, args.motivo)
     _imprimir(registro)
@@ -96,7 +96,7 @@ def orden_liberar(args: argparse.Namespace) -> int:
 
 
 def orden_asignar(args: argparse.Namespace) -> int:
-    from cimiento.captura import asignar_barrios
+    from collacion.captura import asignar_barrios
 
     registro = asignar_barrios(args.datos)
     _imprimir(registro)
@@ -104,8 +104,8 @@ def orden_asignar(args: argparse.Namespace) -> int:
 
 
 def orden_descargar_barrios(_args: argparse.Namespace) -> int:
-    from cimiento import cartografia
-    from cimiento.captura import cargar_config
+    from collacion import cartografia
+    from collacion.captura import cargar_config
 
     cfg = cargar_config()["barrios"]
     res = cartografia.descargar(cfg)
@@ -114,8 +114,8 @@ def orden_descargar_barrios(_args: argparse.Namespace) -> int:
 
 
 def orden_exportar_oro(args: argparse.Namespace) -> int:
-    from cimiento import oro
-    from cimiento.errores import motivo
+    from collacion import oro
+    from collacion.errores import motivo
 
     try:
         _imprimir(oro.exportar(args.datos, args.salida))
@@ -126,14 +126,14 @@ def orden_exportar_oro(args: argparse.Namespace) -> int:
 
 
 def orden_comprobar_oro(args: argparse.Namespace) -> int:
-    from cimiento import oro
+    from collacion import oro
 
     return _ejecutar(lambda: oro.comprobar(args.salida))
 
 
 def _ejecutar(accion: Callable[[], dict | None]) -> int:
     """Imprime el resultado; de un error, solo código y mensaje propios."""
-    from cimiento.errores import motivo
+    from collacion.errores import motivo
 
     try:
         resultado = accion()
@@ -146,13 +146,13 @@ def _ejecutar(accion: Callable[[], dict | None]) -> int:
 
 
 def orden_sustituir(args: argparse.Namespace) -> int:
-    from cimiento.captura import sustituir_revision
+    from collacion.captura import sustituir_revision
 
     return _ejecutar(lambda: sustituir_revision(args.datos, args.fecha, args.rev, args.motivo))
 
 
 def orden_modelar(args: argparse.Namespace) -> int:
-    from cimiento.calidad import modelar
+    from collacion.calidad import modelar
 
     registro = modelar(args.datos)
     _imprimir(registro)
@@ -160,25 +160,25 @@ def orden_modelar(args: argparse.Namespace) -> int:
 
 
 def orden_edicion(args: argparse.Namespace) -> int:
-    from cimiento import ediciones
+    from collacion import ediciones
 
     return _ejecutar(lambda: ediciones.generar(args.datos, rehacer=args.rehacer, motivo=args.motivo))
 
 
 def orden_preparar(args: argparse.Namespace) -> int:
-    from cimiento import publicacion
+    from collacion import publicacion
 
     return _ejecutar(lambda: publicacion.preparar(args.datos, args.destino))
 
 
 def orden_comprobar_publicacion(args: argparse.Namespace) -> int:
-    from cimiento import publicacion
+    from collacion import publicacion
 
     return _ejecutar(lambda: publicacion.comprobar(args.destino))
 
 
 def construir_parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(prog="cimiento", description=__doc__)
+    ap = argparse.ArgumentParser(prog="collacion", description=__doc__)
     sub = ap.add_subparsers(dest="orden", required=True)
 
     p = sub.add_parser("perfilar", help="perfil agregado de la fuente (sin filas ni identificadores)")

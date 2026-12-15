@@ -17,12 +17,12 @@ import shutil
 import tempfile
 from pathlib import Path
 
-import cimiento
-from cimiento import oro
-from cimiento.almacen import Almacen
-from cimiento.calidad import CALIDAD
-from cimiento.captura import comprobar_motivo, sha_codigo
-from cimiento.errores import ErrorCaptura
+import collacion
+from collacion import oro
+from collacion.almacen import Almacen
+from collacion.calidad import CALIDAD
+from collacion.captura import comprobar_motivo, sha_codigo
+from collacion.errores import ErrorCaptura
 
 EDICIONES = "ediciones.jsonl"
 FICHEROS = ("ciudad.json", "barrios.json", "meta.json")
@@ -106,7 +106,7 @@ def generar(datos: Path, *, rehacer: bool = False, motivo: str | None = None, ah
             "datos_hasta": resumen["datos_hasta"],
             "meta_sha256": hashlib.sha256(meta).hexdigest(),
             "motivo": motivo,
-            "versiones": {"cimiento": cimiento.__version__, "codigo_sha": sha_codigo()},
+            "versiones": {"collacion": collacion.__version__, "codigo_sha": sha_codigo()},
         }
         alm.anotar_ops(EDICIONES, edicion)
     return {"estado": "ok"} | edicion

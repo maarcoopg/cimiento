@@ -4,13 +4,13 @@ FROM python:3.13.7-slim-bookworm
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
-    CIMIENTO_RAIZ=/app
+    COLLACION_RAIZ=/app
 
 # git: la captura reconstruye la rama `geo` del repo de datos con órdenes de git.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git \
     && rm -rf /var/lib/apt/lists/* \
-    && useradd --create-home --uid 1000 cimiento
+    && useradd --create-home --uid 1000 collacion
 
 WORKDIR /app
 COPY pyproject.toml README.md ./
@@ -28,6 +28,6 @@ COPY publico-plantilla ./publico-plantilla
 COPY .github/workflows ./.github/workflows
 COPY tests ./tests
 
-USER cimiento
-ENTRYPOINT ["python", "-m", "cimiento"]
+USER collacion
+ENTRYPOINT ["python", "-m", "collacion"]
 CMD ["--help"]

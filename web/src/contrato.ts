@@ -54,7 +54,7 @@ export interface Estado {
   fecha_fuente: string | null;
   dias: Map<string, EstadoDia>;
   calidad: { pasados: number; avisos: number; fallos: number };
-  versiones: { cimiento: string; codigo_sha: string };
+  versiones: { collacion: string; codigo_sha: string };
   oro: { edicion: string | null; provisional: boolean };
 }
 
@@ -193,7 +193,7 @@ export function leerMeta(x: unknown): Meta {
   const versiones = objeto(o.versiones, 'meta.versiones');
   return {
     datos_hasta: fecha(o.datos_hasta, 'meta.datos_hasta'),
-    version: texto(versiones.cimiento, 'meta.versiones'),
+    version: texto(versiones.collacion, 'meta.versiones'),
     contrato_fuente: entero(versiones.contrato_fuente, 'meta.versiones'),
     atribuciones: [...lista(o.atribuciones, 'meta.atribuciones'), ...lista(o.cartografias, 'meta.cartografias')].map((v) => {
       const a = objeto(v, 'meta.atribuciones');
@@ -228,7 +228,7 @@ export function leerEstado(x: unknown): Estado {
       fallos: entero(calidad.fallos, 'estado.calidad'),
     },
     versiones: {
-      cimiento: texto(versiones.cimiento, 'estado.versiones'),
+      collacion: texto(versiones.collacion, 'estado.versiones'),
       codigo_sha: texto(versiones.codigo_sha, 'estado.versiones', /^[0-9a-f]{7,64}$/),
     },
     oro: {

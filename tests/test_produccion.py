@@ -15,15 +15,15 @@ from pathlib import Path
 import pytest
 import yaml
 
-from cimiento import calidad, cli, ediciones, estado, oro, publicacion
-from cimiento.almacen import Almacen
-from cimiento.captura import sustituir_revision
-from cimiento.errores import ErrorCaptura
+from collacion import calidad, cli, ediciones, estado, oro, publicacion
+from collacion.almacen import Almacen
+from collacion.captura import sustituir_revision
+from collacion.errores import ErrorCaptura
 from tests.sinteticos import FECHAS_ORO, construir, ejecutar_fecha, filas_oro
 from tests.test_plata import RAIZ
 
 PLANTILLA = RAIZ / "datos-plantilla" / ".github" / "workflows" / "captura.yml"
-CLAVE = "CIMIENTO_PUBLICO_CLAVE"
+CLAVE = "COLLACION_PUBLICO_CLAVE"
 
 
 def utc(fecha: str, hora: int = 15) -> dt.datetime:
@@ -402,7 +402,7 @@ def paso(trabajo: dict, nombre: str) -> dict:
 
 
 def test_la_captura_se_sube_antes_de_modelar(trabajos):
-    assert "cimiento.subida" in paso(trabajos["capturar"], "Guardar")["run"]
+    assert "collacion.subida" in paso(trabajos["capturar"], "Guardar")["run"]
     assert trabajos["modelar"]["needs"] == "capturar"
     assert not any("dbt" in str(p) or "modelado.lock" in str(p) for p in trabajos["capturar"]["steps"])
     assert paso(trabajos["capturar"], "Capturar")["timeout-minutes"] < trabajos["capturar"]["timeout-minutes"]
@@ -476,9 +476,9 @@ def test_pasos_de_guardar_y_publicar_de_verdad(recorrido, trabajos, tmp_path):
         "PATH": str(Path(sys.executable).parent) + os.pathsep + os.environ["PATH"],
         "GIT_CONFIG_COUNT": "2",
         "GIT_CONFIG_KEY_0": clave_url,
-        "GIT_CONFIG_VALUE_0": "https://github.com/maarcoopg/cimiento-publico.git",
+        "GIT_CONFIG_VALUE_0": "https://github.com/maarcoopg/collacion-publico.git",
         "GIT_CONFIG_KEY_1": clave_url,
-        "GIT_CONFIG_VALUE_1": "git@github.com:maarcoopg/cimiento-publico.git",
+        "GIT_CONFIG_VALUE_1": "git@github.com:maarcoopg/collacion-publico.git",
         "CLAVE": "clave-falsa",
         "GITHUB_RUN_ID": "123456789012",
         "GITHUB_RUN_ATTEMPT": "1",

@@ -6,8 +6,8 @@ import json
 
 import pytest
 
-from cimiento import captura, fuente
-from cimiento.cli import main
+from collacion import captura, fuente
+from collacion.cli import main
 from tests.adversarial.util import PROHIBIDOS, auditar_datos, base_buena, dia, ejecutar, n_bronce, n_cuarentena, runs
 from tests.conftest import EMAIL_FALSO, TELEFONO_FALSO, generar_filas
 
@@ -56,7 +56,7 @@ def test_telefono_en_columna_permitida_aborta(datos, pii):
 
 
 def test_pii_en_columna_permitida_no_deja_coordenadas_en_geo(datos):
-    from cimiento import geo
+    from collacion import geo
 
     filas = generar_filas()
     filas[4]["group"] = EMAIL_FALSO
@@ -74,7 +74,7 @@ def test_pii_en_columna_permitida_tras_historia_no_toca_lo_anterior(datos):
 
 def test_pii_con_formato_irreconocible_se_documenta():
     """Límite conocido (no es fallo): correos ofuscados no se detectan por forma. Se deja constancia."""
-    from cimiento import privacidad
+    from collacion import privacidad
 
     assert privacidad.problemas_texto("titular (arroba) example punto com") == []
 
@@ -146,7 +146,7 @@ def test_excepcion_de_duckdb_por_json_roto_no_copia_el_contenido(datos):
 
 
 def test_error_en_git_no_copia_la_salida_de_git(datos, monkeypatch):
-    from cimiento import geo
+    from collacion import geo
 
     def git_roto(repo, *args, **k):
         raise geo.ErrorCaptura("E_GIT", f"git {args[0]} falló (código 128)")

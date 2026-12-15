@@ -25,15 +25,15 @@ Registro breve de decisiones (estilo ADR), en orden. Cada entrada conserva lo qu
 
 - **Contexto:** el plan preveía Azure Blob tras un spike, con la alternativa de un repositorio Git privado de datos. El volumen medido en F0 es mínimo: ~130 KB/día de bronce y ~160 KB/día de coordenadas.
 - **Decisión:** opción B, coste 0 €, sin tarjeta ni cuenta en la nube.
-  - Dos repositorios: `cimiento` (público: código, contratos, documentación, CI) y `cimiento-datos` (privado: datos). D10 añade un tercero, `cimiento-publico`, solo con lo publicable.
-  - La captura diaria es un workflow programado **dentro del repo privado de datos**: descarga el código público (el commit revisado que fija `codigo.ref`, D4), ejecuta `python -m cimiento capturar` y hace commit a sí mismo con el `GITHUB_TOKEN` del propio workflow (`contents: write`). La captura no necesita secretos; publicar necesita uno, una clave de despliegue (D10).
+  - Dos repositorios: `collacion` (público: código, contratos, documentación, CI) y `collacion-datos` (privado: datos). D10 añade un tercero, `collacion-publico`, solo con lo publicable.
+  - La captura diaria es un workflow programado **dentro del repo privado de datos**: descarga el código público (el commit revisado que fija `codigo.ref`, D4), ejecuta `python -m collacion capturar` y hace commit a sí mismo con el `GITHUB_TOKEN` del propio workflow (`contents: write`). La captura no necesita secretos; publicar necesita uno, una clave de despliegue (D10).
   - Coordenadas (bronce-geo, retención de 90 días): en una rama huérfana `geo` que cada ejecución reconstruye como un único commit con las capturas de los últimos 90 días y sube con `--force-with-lease` (D4). Así no quedan en el historial de la rama principal, que no se puede podar sin reescribirlo.
 - **Por qué:** con menos de 1 MB/día un repo privado aguanta años por debajo de los límites prácticos de GitHub; el coste es cero y no depende de una cuenta de nube ni de credenciales de larga duración. El historial Git da, además, trazabilidad de cada captura.
 - **Limitaciones declaradas:**
   - Al reescribir la rama `geo`, los commits anteriores quedan inalcanzables, pero GitHub los purga a su ritmo (no inmediatamente) y pueden seguir siendo accesibles por su hash durante un tiempo. La retención de 90 días es, por tanto, «como mínimo 90 días, eliminación efectiva cuando GitHub recoja la basura». Para un borrado inmediato habría que contactar con el soporte de GitHub o recrear el repositorio.
   - Un repositorio Git no es un almacén de objetos: sin consultas remotas ni control de acceso fino. Basta para este volumen y este número de lectores (uno).
   - Las Actions en repos privados consumen minutos de la cuota gratuita (2.000 min/mes en el plan gratuito); la tubería entera gasta unos 330-420 al mes ([`operacion.md`](operacion.md#consumo-de-actions)).
-- **Ampliación:** Azure Blob (ADLS Gen2) con OIDC desde Actions sigue siendo el destino natural si el volumen o los lectores crecen. El almacenamiento queda aislado en un módulo propio (`cimiento.almacen`, F2), de modo que el cambio no afecta a la lógica de validación.
+- **Ampliación:** Azure Blob (ADLS Gen2) con OIDC desde Actions sigue siendo el destino natural si el volumen o los lectores crecen. El almacenamiento queda aislado en un módulo propio (`collacion.almacen`, F2), de modo que el cambio no afecta a la lógica de validación.
 
 ## D3. Semántica de la captura diaria (15/12/2026)
 
@@ -71,7 +71,7 @@ Aplicado en la rama `f2-arreglos-codex`:
   2. Una revisión posterior solo la reemplaza con una **sustitución explícita**: una línea en `ops/pipeline_runs.jsonl` con `tipo: supersede`, `estado: ok`, `capture_date`, `rev`, `inicio_utc` y `motivos`. Si hay varias para una fecha, manda la más reciente. Si apunta a una revisión que no es válida, el build falla.
   3. Cuarentena, error o ausencia de ejecución: día **desconocido**. No es presencia ni ausencia, y queda en `dias_captura` con su motivo.
 - **Por qué la primera:** relanzar la captura a mano no puede reescribir un día ya modelado (ni sus versiones, claves y eventos). Con «la última», el resultado dependería de cuántas veces se ejecutó. Corregir un día es posible, pero deja rastro.
-- **Consecuencias:** la mediana de cobertura de la captura también usa la primera del día. La sustitución se registra con `python -m cimiento sustituir-revision` (desde F7).
+- **Consecuencias:** la mediana de cobertura de la captura también usa la primera del día. La sustitución se registra con `python -m collacion sustituir-revision` (desde F7).
 
 ## D6. Capa plata: SCD2 con dbt-duckdb (15/12/2026)
 
@@ -135,7 +135,7 @@ Las pruebas con fuentes malas (`tests/adversarial/`) encontraron cuatro fallos. 
 
 ### Comprobación
 
-`cimiento.deduccion` recibe solo los JSON e intenta acotar cada valor suprimido con restas, plazas por vivienda, el porcentaje redondeado, la regla, el calendario de observaciones (qué no puede haber ocurrido todavía) y el cuadre del stock entre meses. En el cuadre, una sola incógnita se da por despejada; con dos o más no se deduce nada, porque los movimientos no publicados pueden tener cualquier signo. Si determina alguno, no se exporta. Las pruebas incluyen casos construidos que sí se despejan y recorren, con el SQL real, todas las tablas pequeñas para comprobar que conocer la regla no determina ninguna celda.
+`collacion.deduccion` recibe solo los JSON e intenta acotar cada valor suprimido con restas, plazas por vivienda, el porcentaje redondeado, la regla, el calendario de observaciones (qué no puede haber ocurrido todavía) y el cuadre del stock entre meses. En el cuadre, una sola incógnita se da por despejada; con dos o más no se deduce nada, porque los movimientos no publicados pueden tener cualquier signo. Si determina alguno, no se exporta. Las pruebas incluyen casos construidos que sí se despejan y recorren, con el SQL real, todas las tablas pequeñas para comprobar que conocer la regla no determina ninguna celda.
 
 ### Qué se garantiza y qué no
 
@@ -158,9 +158,9 @@ Las pruebas con fuentes malas (`tests/adversarial/`) encontraron cuatro fallos. 
 
 ### Exportación
 
-- `python -m cimiento exportar-oro --datos <repo> --salida <directorio>` ejecuta `dbt build` en un temporal, compone los JSON solo desde los modelos `mart_*` y los valida contra `contracts/oro/v1/` (cada objeto cierra su lista de campos), la revisión de privacidad y el ataque. Si algo falla, la salida anterior no se toca.
+- `python -m collacion exportar-oro --datos <repo> --salida <directorio>` ejecuta `dbt build` en un temporal, compone los JSON solo desde los modelos `mart_*` y los valida contra `contracts/oro/v1/` (cada objeto cierra su lista de campos), la revisión de privacidad y el ataque. Si algo falla, la salida anterior no se toca.
 - El directorio se cambia entero con dos cambios de nombre (la salida pasa a `.anterior` y la nueva ocupa su sitio). **Ventana que queda:** si el proceso muere justo entre los dos, la salida no existe hasta la siguiente ejecución de `exportar-oro`, que la devuelve a su sitio antes de construir nada, aunque después falle.
-- `meta.json` lleva el sha256 de los otros dos ficheros. Quien despliegue debe ejecutar antes `python -m cimiento comprobar-oro --salida <directorio>`, que falla si falta alguno o no son de la misma edición, y en ese caso no tocar lo desplegado.
+- `meta.json` lleva el sha256 de los otros dos ficheros. Quien despliegue debe ejecutar antes `python -m collacion comprobar-oro --salida <directorio>`, que falla si falta alguno o no son de la misma edición, y en ese caso no tocar lo desplegado.
 - Mismos datos y mismo código, mismos bytes: no hay fecha de generación, y `meta.json` lleva la de los datos.
 - **Contratos de dbt** obligatorios en toda la carpeta `oro`: cambiar una columna o su tipo rompe el build.
 - **`VERSION_REGLAS`:** `version_proceso` ya no usa la versión del paquete, sino la última que cambió las reglas de captura (0.3.0). Subir el paquete por otra capa no crea otra revisión del bronce. Quien cambie lo que la captura acepta o guarda tiene que subirla.
@@ -168,9 +168,9 @@ Las pruebas con fuentes malas (`tests/adversarial/`) encontraron cuatro fallos. 
 ## D10. Producción: publicación, cadencia y vigilancia (F7, 15/12/2026)
 
 - **Dos trabajos en el repo privado.** `capturar` termina subiendo la captura; `modelar` empieza después, en otra máquina y con sus propias dependencias (`requirements/modelado.lock`). Un fallo de dbt no puede perder una captura. Del modelado solo se guarda una línea en `ops/calidad.jsonl`: la base es privada y se borra.
-- **Subida sin pérdidas** (`cimiento.subida`): los trabajos parten del `main` actual, no del commit del evento. Si el push se rechaza, se rehace el mismo cambio sobre el `main` y la `geo` que haya, hasta 4 intentos. Solo sabe añadir ficheros y líneas de `ops/`; si tuviera que pisar algo, el commit va a una rama `rescate/...` del repo privado, sin coordenadas. A `geo` solo se añade lo que la ejecución aportó: lo que alguien haya borrado no vuelve.
+- **Subida sin pérdidas** (`collacion.subida`): los trabajos parten del `main` actual, no del commit del evento. Si el push se rechaza, se rehace el mismo cambio sobre el `main` y la `geo` que haya, hasta 4 intentos. Solo sabe añadir ficheros y líneas de `ops/`; si tuviera que pisar algo, el commit va a una rama `rescate/...` del repo privado, sin coordenadas. A `geo` solo se añade lo que la ejecución aportó: lo que alguien haya borrado no vuelve.
 - **Toda ejecución deja rastro:** cada registro lleva `ejecucion` (`<run_id>-<run_attempt>`). El segundo trabajo comprueba, antes de instalar nada, que la de la captura esté en `main`; si no, anota un error. No cubre un fallo al descargar los propios repos: de eso avisa la vigilancia.
-- **Tres repos.** Lo publicable va a `cimiento-publico`, que solo contiene `estado.json`, los tres JSON del oro y, mantenidos a mano, `README.md` y `LICENSE`. El repo privado escribe en él con una clave de despliegue limitada a ese repo. Se descartó un token personal: alcanza más repos y caduca.
+- **Tres repos.** Lo publicable va a `collacion-publico`, que solo contiene `estado.json`, los tres JSON del oro y, mantenidos a mano, `README.md` y `LICENSE`. El repo privado escribe en él con una clave de despliegue limitada a ese repo. Se descartó un token personal: alcanza más repos y caduca.
   - Un paso prepara y comprueba el commit (lista blanca de ficheros, esquemas, privacidad, deducción y que el oro sea el de la edición declarada) sin tener la clave. El siguiente tiene la clave y solo hace `git push`, con la huella de host de GitHub fijada.
   - Sin clave, el resto funciona y queda un aviso.
 - **`estado.json`** (`contracts/estado/v1/`): se genera a diario, también si la captura o el modelado fallan. No lleva recuentos de alojamientos ni motivos: un total diario mostraría movimientos de una sola vivienda. `calidad` cuenta tests, no filas.
@@ -189,11 +189,17 @@ Las pruebas con fuentes malas (`tests/adversarial/`) encontraron cuatro fallos. 
 
 - Un workflow del repo público de código lee `estado.json` cada 6 h. Si el último éxito supera 36 h, o el fichero falta, no cumple su esquema entero o lleva fechas imposibles o futuras (margen de reloj: 10 min), abre un issue `pipeline-fallo`. No abre otro mientras siga abierto, y lo cierra al recuperarse. Solo cuentan los issues con su marca y escritos por `github-actions[bot]`. Sustituye a la función de Netlify del plan: no necesita ningún secreto, solo el `GITHUB_TOKEN` con `issues: write`.
 - Está fuera de la tubería para avisar aunque esta no llegue a arrancar. El issue solo lleva textos propios y fechas validadas, nunca contenido del fichero.
-- Mientras `cimiento-publico` no exista, no hace nada. Con la variable `VIGILANCIA_ACTIVA` a `true`, que no exista también es un fallo.
+- Mientras `collacion-publico` no exista, no hace nada. Con la variable `VIGILANCIA_ACTIVA` a `true`, que no exista también es un fallo.
 - **Límite:** GitHub desactiva los cron de un repo público tras 60 días sin actividad, y nadie vigila al vigilante. Se mitiga con una revisión semanal (`docs/operacion.md`).
 
 ### Qué no cubre
 
 - La comparación entre ediciones mensuales y los demás límites de D9 siguen igual.
 - Sin edición nueva, el oro publicado puede quedarse atrás con `estado.json` en verde: por ejemplo, si `edicion` falla por deducción. El trabajo termina en rojo y llega un correo, pero no se abre issue.
-- El historial de `cimiento-publico` conserva todas las ediciones y todos los estados.
+- El historial de `collacion-publico` conserva todas las ediciones y todos los estados.
+
+## D11. El proyecto pasa a llamarse Collación (15/12/2026)
+
+- Antes se llamaba «Cimiento». Cambian los repos, el paquete de Python, las variables de entorno y la clave `versiones.collacion` de los JSON. Todavía no se había publicado ningún dato, así que los contratos siguen en la v1.
+- **Lo archivado no se toca.** Los manifiestos y registros anteriores a la 0.6.0 conservan la clave `versiones.cimiento`; ningún proceso la lee.
+- **`version_proceso` conserva el prefijo `cimiento-`.** Identifica las reglas con las que se aceptó cada captura: si cambiara, una fuente ya archivada se volvería a guardar como otra revisión.

@@ -9,8 +9,8 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from jsonschema import Draft202012Validator
 
-from cimiento import vigilancia
-from cimiento.vigilancia import API, MARCA, REPO_PUBLICO, URL_ESTADO
+from collacion import vigilancia
+from collacion.vigilancia import API, MARCA, REPO_PUBLICO, URL_ESTADO
 
 REPO = "dueno/codigo"
 AHORA = dt.datetime(2026, 12, 20, 12, tzinfo=dt.UTC)
@@ -31,7 +31,7 @@ def documento(horas: float | None = 1, **cambios) -> dict:
         "fecha_fuente": "2026-12-20",
         "dias": [{"fecha": "2026-12-19", "estado": "error"}, {"fecha": "2026-12-20", "estado": "ok"}],
         "calidad": {"pasados": 98, "avisos": 0, "fallos": 0},
-        "versiones": {"cimiento": "0.5.0", "codigo_sha": "a" * 40},
+        "versiones": {"collacion": "0.5.0", "codigo_sha": "a" * 40},
         "oro": {"edicion": "2026-12", "provisional": True},
     } | cambios
 

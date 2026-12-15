@@ -10,7 +10,7 @@ import {
   type Meta,
 } from './contrato.ts';
 
-const OFICIAL = 'https://raw.githubusercontent.com/maarcoopg/cimiento-publico/main/';
+const OFICIAL = 'https://raw.githubusercontent.com/maarcoopg/collacion-publico/main/';
 const configurada = import.meta.env.VITE_DATOS_URL ?? OFICIAL;
 
 /** Solo fuera de la web publicada: al construir para producción, todo lo que depende de esto desaparece. */

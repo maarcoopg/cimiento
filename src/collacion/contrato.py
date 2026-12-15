@@ -7,7 +7,7 @@ from pathlib import Path
 import duckdb
 import yaml
 
-from cimiento import raiz
+from collacion import raiz
 
 # Tipos de DuckDB aceptados para cada `source_type` del contrato (tipo JSON observado).
 TIPOS_FUENTE = {

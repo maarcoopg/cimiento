@@ -38,11 +38,11 @@ from urllib.parse import urlparse
 import duckdb
 import yaml
 
-import cimiento
-from cimiento import contrato as contrato_mod
-from cimiento import errores, fuente, geo, privacidad, validacion
-from cimiento.almacen import Almacen, Captura, ruta_relativa
-from cimiento.errores import ErrorCaptura
+import collacion
+from collacion import contrato as contrato_mod
+from collacion import errores, fuente, geo, privacidad, validacion
+from collacion.almacen import Almacen, Captura, ruta_relativa
+from collacion.errores import ErrorCaptura
 
 Descargador = Callable[[str, Path], dict]
 Consultas = Callable[[], dict]
@@ -52,14 +52,14 @@ RE_ETAG = re.compile(r"^[0-9a-fA-F]{32}(-[0-9]+)?$")
 
 
 def cargar_config(ruta: Path | None = None) -> dict:
-    with open(ruta or cimiento.raiz() / "config" / "captura.yml", encoding="utf-8") as f:
+    with open(ruta or collacion.raiz() / "config" / "captura.yml", encoding="utf-8") as f:
         return yaml.safe_load(f)
 
 
 def sha_codigo() -> str | None:
     try:
         r = subprocess.run(
-            ["git", "-C", str(cimiento.raiz()), "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+            ["git", "-C", str(collacion.raiz()), "rev-parse", "HEAD"], capture_output=True, text=True, check=True
         )
         sha = r.stdout.strip()
         return sha if re.fullmatch(r"[0-9a-f]{40}", sha) else None
@@ -74,12 +74,14 @@ VERSION_REGLAS = "0.3.0"
 
 def version_proceso(contrato: dict) -> str:
     """Lo que, si cambia, obliga a reevaluar una fuente ya vista (no basta el sha256)."""
+    # «cimiento» es el nombre anterior del proyecto. Se queda: forma parte de la identidad de lo ya
+    # archivado, y cambiarlo crearía otra revisión de las mismas fuentes (D11).
     return f"contrato-v{contrato['version']}+cimiento-{VERSION_REGLAS}"
 
 
 def _versiones(contrato: dict) -> dict:
     return {
-        "cimiento": cimiento.__version__,
+        "collacion": collacion.__version__,
         "codigo_sha": sha_codigo(),
         "contrato": contrato["version"],
         "duckdb": duckdb.__version__,
@@ -268,7 +270,7 @@ def capturar(
         registro["ejecucion"] = f"{run}-{os.environ.get('GITHUB_RUN_ATTEMPT', '1')}"
     alm = Almacen(datos)
     alm.preparar()
-    ctx: dict = {"tmpdir": Path(tempfile.mkdtemp(prefix="cimiento_")), "staging": None, "coordenadas": {}}
+    ctx: dict = {"tmpdir": Path(tempfile.mkdtemp(prefix="collacion_")), "staging": None, "coordenadas": {}}
     try:
         with alm.cerrojo():
             try:
@@ -515,7 +517,7 @@ def _cerrar_geo(alm, registro, cfg_geo, hoy, anadir, geo_falta, es_git) -> None:
 def _asignar_barrios(alm, registro, contrato, config, ahora, locales=None) -> None:
     """Completa las asignaciones de barrio. Nunca lanza: la captura ya está guardada."""
     try:
-        from cimiento import barrios  # aquí, para que un fallo al cargar shapely tampoco la afecte
+        from collacion import barrios  # aquí, para que un fallo al cargar shapely tampoco la afecte
 
         registro["barrios"] = barrios.completar(alm, contrato, config, ahora, locales)
     except Exception as e:

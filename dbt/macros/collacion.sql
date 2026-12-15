@@ -1,6 +1,6 @@
 {#- Raíz del repo de datos (solo lectura), con barras normales también en Windows. -#}
 {%- macro raiz_datos() -%}
-{{ env_var('CIMIENTO_DATOS') | replace('\\', '/') | replace("'", "''") }}
+{{ env_var('COLLACION_DATOS') | replace('\\', '/') | replace("'", "''") }}
 {%- endmacro -%}
 
 {#- Ruta relativa de una revisión («bronze/openrta/capture_date=.../rev=NN») desde el nombre de un fichero. -#}
@@ -8,7 +8,7 @@
 regexp_extract(replace({{ columna }}, '\', '/'), '(bronze/openrta/capture_date=\d{4}-\d{2}-\d{2}/rev=\d+)/[^/]+$', 1)
 {%- endmacro -%}
 
-{#- Misma normalización que `expresion_codigo` en src/cimiento/contrato.py (una prueba las compara). -#}
+{#- Misma normalización que `expresion_codigo` en src/collacion/contrato.py (una prueba las compara). -#}
 {%- macro codigo_normalizado(columna) -%}
 nullif(upper(regexp_replace(cast("{{ columna }}" as varchar), '[\p{Z}\p{Cc}\p{Cf}]+', '', 'g')), '')
 {%- endmacro -%}
@@ -39,7 +39,7 @@ sha256(cast(to_json([{% for c in columnas %}cast({{ c }} as varchar){{ ', ' if n
 {#- Cartografías versionadas (públicas, en este repo). La ruta por defecto es relativa a la raíz del
     repo, desde donde se ejecuta dbt; si no existe, falla el test barrios_en_catalogo. -#}
 {%- macro raiz_cartografia() -%}
-{{ env_var('CIMIENTO_CARTOGRAFIA', 'cartografia/barrios') | replace('\\', '/') | replace("'", "''") }}
+{{ env_var('COLLACION_CARTOGRAFIA', 'cartografia/barrios') | replace('\\', '/') | replace("'", "''") }}
 {%- endmacro -%}
 
 {#-

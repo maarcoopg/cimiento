@@ -1,5 +1,5 @@
 {
-  "name": "cimiento-web",
+  "name": "collacion-web",
   "private": true,
   "type": "module",
   "engines": { "node": ">=22.18" },

@@ -1,7 +1,7 @@
-# Web de Cimiento
+# Web de Collación
 
 Web estática (Vite, TypeScript, sin librerías en el navegador) que lee al abrirse los JSON publicados en
-`maarcoopg/cimiento-publico`: `ciudad.json`, `barrios.json`, `meta.json` y `estado.json`.
+`maarcoopg/collacion-publico`: `ciudad.json`, `barrios.json`, `meta.json` y `estado.json`.
 
 ```bash
 npm ci
