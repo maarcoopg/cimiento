@@ -59,7 +59,10 @@ models:
         constraints: [{type: not_null}]
         data_tests:
           - accepted_values: {arguments: {values: [abierta, cambio, baja_inferida]}}
-      - {name: hash_atributos, data_type: varchar, constraints: [{type: not_null}]}
+      - name: hash_atributos
+        description: Atributos de la fuente. El barrio no entra, pero su cambio también abre versión.
+        data_type: varchar
+        constraints: [{type: not_null}]
       - {name: plazas, data_type: bigint}
       - {name: unidades, data_type: bigint}
       - {name: rental_type_ind, data_type: varchar}
@@ -74,8 +77,14 @@ models:
       - {name: municipio_id, data_type: bigint}
       - {name: municipio, data_type: varchar}
       - {name: codigo_postal, data_type: varchar}
-      - {name: barrio_id, data_type: varchar, description: Nulo hasta F5.}
-      - {name: version_cartografia, data_type: varchar, description: Nulo hasta F5.}
+      - name: barrio_id
+        description: Último barrio conocido en la versión (solo capital). Nulo si nunca se ha conocido.
+        data_type: varchar
+      - name: version_cartografia
+        description: Cartografía con la que se asignó barrio_id. Que cambie no abre versión.
+        data_type: varchar
+        data_tests:
+          - not_null: {config: {where: barrio_id is not null}}
       - {name: dias_desconocidos_dentro, data_type: integer, constraints: [{type: not_null}]}
       - {name: ausencias_transitorias_dentro, data_type: integer, constraints: [{type: not_null}]}
 

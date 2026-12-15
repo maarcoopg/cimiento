@@ -14,6 +14,15 @@ models:
     columns:
       - {name: fecha, data_tests: [not_null]}
       - {name: estado, data_tests: [not_null]}
+  - name: stg_asignaciones
+    description: Asignaciones de barrio guardadas por la captura (manifiestos).
+    data_tests:
+      - combinacion_unica: {arguments: {columnas: [captura, version_cartografia]}}
+    columns:
+      - {name: asignacion, data_tests: [unique, not_null]}
+      - {name: calculada_utc, data_tests: [not_null]}
+      - {name: filas, data_tests: [not_null]}
+      - {name: parquet_sha256, data_tests: [not_null]}
   - name: stg_openrta
     description: Filas del bronce de las capturas efectivas, normalizadas y con el hash de los atributos versionados.
     data_tests:

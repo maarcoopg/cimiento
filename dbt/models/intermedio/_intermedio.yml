@@ -28,6 +28,26 @@ models:
         data_tests:
           - accepted_values: {arguments: {values: [cuarentena, error, sin_ejecucion, otro]}}
           - not_null: {config: {where: not es_observado}}
+  - name: asignacion_barrio
+    description: Barrio de cada alojamiento de la capital por captura y cartografía. Sin coordenadas.
+    config: {contract: {enforced: true}}
+    data_tests:
+      - combinacion_unica: {arguments: {columnas: [captura, codigo, version_cartografia]}}
+    columns:
+      - {name: captura, data_type: varchar, constraints: [{type: not_null}]}
+      - {name: codigo, data_type: varchar, constraints: [{type: not_null}]}
+      - {name: version_cartografia, data_type: varchar, constraints: [{type: not_null}]}
+      - {name: orden_cartografia, data_type: integer, constraints: [{type: not_null}]}
+      - name: estado
+        data_type: varchar
+        constraints: [{type: not_null}]
+        data_tests:
+          - accepted_values:
+              arguments: {values: [asignado, fuera_de_barrios, sin_coordenada, coordenada_no_usable]}
+      - name: barrio_id
+        data_type: varchar
+        data_tests:
+          - not_null: {config: {where: estado = 'asignado'}}
   - name: presencias
     description: Presencias por alojamiento y observación, con generación y número de versión.
     data_tests:

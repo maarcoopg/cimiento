@@ -21,6 +21,11 @@ vars:
   # Siempre n_ausencias = gracia + 1: con otro valor habría un tramo sin estado definido.
   n_ausencias: 3
   gracia: 2
+  # Barrios: solo en la capital; la cobertura mínima se exige a las viviendas de uso turístico.
+  # municipio_capital debe coincidir con filter.analysis_municipality_id de contracts/openrta.yml.
+  municipio_capital: 6372
+  tipo_vut: 46
+  min_cobertura_barrio: 0.98
 
 on-run-start:
   - "{{ validar_parametros() }}"

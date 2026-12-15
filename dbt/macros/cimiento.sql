@@ -21,7 +21,7 @@ sha256(cast(to_json([{% for c in columnas %}cast({{ c }} as varchar){{ ', ' if n
 {#-
   Atributos cuyo cambio abre una versión nueva (PLAN §2.3). Se comparan identificadores, no
   etiquetas: que la fuente reescriba un texto no es un cambio del alojamiento.
-  F5: el barrio se añadirá aquí solo como asignación bajo la misma cartografía.
+  El barrio no está aquí: abre versión solo si cambia bajo la misma cartografía (modelo presencias).
 -#}
 {%- macro atributos_versionados() -%}
 {{ return(['plazas', 'unidades', 'rental_type_ind', 'tipo_id', 'grupo_id', 'modalidad_id', 'categoria_id',
