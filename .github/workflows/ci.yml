@@ -44,3 +44,10 @@ jobs:
           ./gitleaks git --redact --no-banner .
       - name: Pruebas (datos sintéticos, sin red)
         run: python -m pytest -p no:cacheprovider
+      - name: dbt build (repo de datos sintético)
+        env:
+          CIMIENTO_DATOS: ${{ runner.temp }}/datos
+          CIMIENTO_PLATA: ${{ runner.temp }}/plata.duckdb
+        run: |
+          python -m tests.sinteticos "$CIMIENTO_DATOS"
+          dbt build --project-dir dbt --profiles-dir dbt

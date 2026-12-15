@@ -4,5 +4,9 @@ _interno
 **/__pycache__
 .ruff_cache
 .pytest_cache
+dbt/target
+dbt/logs
+dbt/.user.yml
+*.duckdb
 *.parquet
 *.json.tmp
