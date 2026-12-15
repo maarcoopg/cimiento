@@ -98,8 +98,8 @@ function versiones(e: Estado): HTMLElement {
       { class: 'ficha' },
       fila('Fecha de la fuente', e.fecha_fuente ? fechaLarga(e.fecha_fuente) : 'No la declara'),
       fila('Edición publicada', nombre, !!edicion && provisional && ' (provisional)'),
-      fila('Versión de Cimiento', e.versiones.cimiento),
-      fila('Código', h('a', { href: `https://github.com/maarcoopg/cimiento/commit/${sha}` }, sha.slice(0, 7))),
+      fila('Versión de Collación', e.versiones.collacion),
+      fila('Código', h('a', { href: `https://github.com/maarcoopg/collacion/commit/${sha}` }, sha.slice(0, 7))),
       fila('Informe generado', instanteLocal(e.generado)),
     ),
   );

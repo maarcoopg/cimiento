@@ -99,7 +99,7 @@ def fuente_sintetica(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def datos(tmp_path: Path) -> Path:
-    d = tmp_path / "cimiento-datos"
+    d = tmp_path / "collacion-datos"
     d.mkdir()
     subprocess.run(["git", "init", "-q", str(d)], check=True)
     return d

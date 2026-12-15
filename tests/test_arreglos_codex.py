@@ -8,10 +8,10 @@ import subprocess
 
 import pytest
 
-from cimiento import captura, geo, validacion
-from cimiento.almacen import Almacen
-from cimiento.cli import main
-from cimiento.errores import ErrorCaptura
+from collacion import captura, geo, validacion
+from collacion.almacen import Almacen
+from collacion.cli import main
+from collacion.errores import ErrorCaptura
 from tests.conftest import escribir_json, generar_filas
 from tests.test_captura import DIA1, DIA2, DIA3, celdas_con, ejecutar, runs
 

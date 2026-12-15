@@ -234,7 +234,7 @@ dbt-core==1.12.8 \
     --hash=sha256:4c1aa762881f44b758a55c38eb74a6080ce9e354a59f13d6358f2793bfebc108 \
     --hash=sha256:5cd58670a722bd69a013fd11424f980c7627d97394e4255d88aa953e980061f9
     # via
-    #   cimiento (pyproject.toml)
+    #   collacion (pyproject.toml)
     #   dbt-duckdb
 dbt-core-experimental-parser==2.0.15 \
     --hash=sha256:43f3f3aaef835d2e14a6eeacd97a4b2955361c92b0e1b892740600ecd1eb5cfd
@@ -242,7 +242,7 @@ dbt-core-experimental-parser==2.0.15 \
 dbt-duckdb==1.12.0 \
     --hash=sha256:9c036ce894c7018b292bf3b4ce8f966e063d876984259db55ff71f65df9a3137 \
     --hash=sha256:dec5ae86a5e87d0939a64d7725aa4a909c85f037f6d53dc4f0979bd3c7a41ed8
-    # via cimiento (pyproject.toml)
+    # via collacion (pyproject.toml)
 dbt-extractor==0.6.0 \
     --hash=sha256:05bcfab7ebd70296ceb31742e8333ba66a2c939de44e61a7088bebafa939aaf6 \
     --hash=sha256:080fd1edf123926ed97929c65a75874d0fea687ccd5d3ebbc9e81b339f099604 \
@@ -293,7 +293,7 @@ duckdb==2.0.1 \
     --hash=sha256:f8c5bf863b967ee1fa9b068d1a048c9a3b4b11ad8c17d57df70cd50b67334a10 \
     --hash=sha256:f9458590d4f88d3c862393e3f709c097dc61dcb68533cc895b5d91545736bed6
     # via
-    #   cimiento (pyproject.toml)
+    #   collacion (pyproject.toml)
     #   dbt-duckdb
 execnet==2.1.2 \
     --hash=sha256:63d83bfdd9a23e35b9c6a3261412324f964c2ec8dcd8d3c6916ee9373e0befcd \
@@ -338,7 +338,7 @@ jsonschema==4.26.0 \
     --hash=sha256:0c26707e2efad8aa1bfc5b7ce170f3fccc2e4918ff85989ba9ffa9facb2be326 \
     --hash=sha256:d489f15263b8d200f8387e64b4c3a75f06629559fb73deb8fdfb525f2dab50ce
     # via
-    #   cimiento (pyproject.toml)
+    #   collacion (pyproject.toml)
     #   dbt-common
     #   dbt-core
     #   metricflow
@@ -729,7 +729,7 @@ pluggy==1.7.0 \
 pre-commit==4.7.0 \
     --hash=sha256:1f3deee12b914c8fa184bd2b5953391c2e4f36763e403d4a23dc9983fa7c6e86 \
     --hash=sha256:2e229038ad3656081b70c27913157e4b636ef306f643f024a8a8e3f0f7b2f877
-    # via cimiento (pyproject.toml)
+    # via collacion (pyproject.toml)
 protobuf==6.33.6 \
     --hash=sha256:0cd27b587afca21b7cfa59a74dcbd48a50f0a6400cfb59391340ad729d91d326 \
     --hash=sha256:77179e006c476e69bf8e8ce866640091ec42e1beb80b213c3900006ecfba6901 \
@@ -797,7 +797,7 @@ pyarrow==26.0.1 \
     --hash=sha256:ec196b35270263eda71fc3f43bd31a89b778c6787f19872df5abb9d4264057ff \
     --hash=sha256:ed1e19bfaf79565b74e3b0a45a0ba6d05620e68d5a5b48a8193c2bbee7cf5484 \
     --hash=sha256:f71221bbc7707e3fad920d0478db9350791d4714ec445299ee0d56559fbc156c
-    # via cimiento (pyproject.toml)
+    # via collacion (pyproject.toml)
 pydantic==2.14.4 \
     --hash=sha256:653a2ad9f6d8858529c77c72717d0ea991d6c6837fe683246b2f4b2bbfc3fadc \
     --hash=sha256:7c19f1d46f8accf55a4617a6116e1ade64840870f397b846a2c53fb9019414ba
@@ -954,12 +954,12 @@ pytest==9.2.0 \
     --hash=sha256:07acdcf88ec174f907dc01af70bf52d49b014bbab03faeeade31c96b18c2e588 \
     --hash=sha256:97c4f3b1f3c7414aa36465e09b8220f1d03627993bd51b1282e193753c80557b
     # via
-    #   cimiento (pyproject.toml)
+    #   collacion (pyproject.toml)
     #   pytest-xdist
 pytest-xdist==3.8.0 \
     --hash=sha256:202ca578cfeb7370784a8c33d6d05bc6e13b4f25b5053c30a152269fd10f0b88 \
     --hash=sha256:7e578125ec9bc6050861aa93f2d59f1d8d085595d6551c2c90b6f4fad8d3a9f1
-    # via cimiento (pyproject.toml)
+    # via collacion (pyproject.toml)
 python-dateutil==2.9.0.post0 \
     --hash=sha256:37dd54208da7e1cd875388217d5e00ebd4179249f90fb72437e91a35459a0ad3 \
     --hash=sha256:a8b2bc7bffae282281c8140a97d3aa9c14da0b136dfe83f850eea9a5f7470427
@@ -1065,7 +1065,7 @@ pyyaml==6.0.5 \
     --hash=sha256:f7e4db8e8cc1b38cdbf6cc86f0908b3c274fa72c069ddd883eccd85161d79cc2 \
     --hash=sha256:ffdb7956c5bca882b520fa9c5a1e48393211028b32bd2220b10f26d001d7ae03
     # via
-    #   cimiento (pyproject.toml)
+    #   collacion (pyproject.toml)
     #   dbt-core
     #   metricflow
     #   pre-commit
@@ -1198,7 +1198,7 @@ requests==2.34.2 \
     --hash=sha256:2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0 \
     --hash=sha256:f288924cae4e29463698d6d60bc6a4da69c89185ad1e0bcc4104f584e960b9ed
     # via
-    #   cimiento (pyproject.toml)
+    #   collacion (pyproject.toml)
     #   dbt-common
     #   dbt-core
     #   snowplow-tracker
@@ -1353,11 +1353,11 @@ ruff==0.17.7 \
     --hash=sha256:d2527c1c60390bea5673730609244654bec120c9360071ea1b1669b95302f884 \
     --hash=sha256:e0c44e4a0c62d8e14a33bae9858f95877c84eacc88caee8bc9e03a1bec3eb238 \
     --hash=sha256:f7719af6a816271e40e3b1744952a2864df20104a172b0cebb711cf4ba1bbb82
-    # via cimiento (pyproject.toml)
+    # via collacion (pyproject.toml)
 setuptools==80.9.0 \
     --hash=sha256:062d34222ad13e0cc312a4c02d73f059e86a4acbfbdea8f8f76b28c99f306922 \
     --hash=sha256:f36b47402ecde768dbfafc46e8e4207b4360c654f1f3bb84475f0a28628fb19c
-    # via cimiento (pyproject.toml)
+    # via collacion (pyproject.toml)
 shapely==2.2.0 \
     --hash=sha256:000c0ce2a3ba49427e6288b7add9de5d8525d4e65d6ebc8840103040d4d57b86 \
     --hash=sha256:0a63e6b68ec785ef3aae3935c4aa9fb8edccced94e23c79d5d85276442c60859 \
@@ -1423,7 +1423,7 @@ shapely==2.2.0 \
     --hash=sha256:f8cd733a66a2a10f461a70dde9fad7b2b62c6a48c7a66cea57ee6f1cd9f2bd2f \
     --hash=sha256:fdb599ec540cea5b635ac47bf24fca4cdfd1c39730ffc0b6cf0d2666b0dd9a33 \
     --hash=sha256:ff9e87b534edf35af65758fafb31ad3b797354cba9323899e263f450c69a2ff2
-    # via cimiento (pyproject.toml)
+    # via collacion (pyproject.toml)
 six==1.17.0 \
     --hash=sha256:4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274 \
     --hash=sha256:ff70335d468e7eb6ec65b95b99d3a2836546063f63acc5171de367e834932a81

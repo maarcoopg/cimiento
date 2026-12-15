@@ -11,12 +11,12 @@ import json
 import re
 from pathlib import Path
 
-import cimiento
-from cimiento import ediciones, privacidad
-from cimiento.almacen import Almacen
-from cimiento.calidad import CALIDAD, ultima_captura_valida
-from cimiento.captura import sha_codigo
-from cimiento.errores import ErrorCaptura
+import collacion
+from collacion import ediciones, privacidad
+from collacion.almacen import Almacen
+from collacion.calidad import CALIDAD, ultima_captura_valida
+from collacion.captura import sha_codigo
+from collacion.errores import ErrorCaptura
 
 VERSION_ESQUEMA = 1
 DIAS = 30
@@ -73,7 +73,7 @@ def componer(datos: Path, *, ahora: dt.datetime | None = None) -> dict:
         "fecha_fuente": _fecha_fuente(alm),
         "dias": _dias(alm.leer_ejecuciones(), ahora.astimezone(dt.UTC).date()),
         "calidad": calidad,
-        "versiones": {"cimiento": cimiento.__version__, "codigo_sha": sha_codigo()},
+        "versiones": {"collacion": collacion.__version__, "codigo_sha": sha_codigo()},
         "oro": {"edicion": edicion["mes"], "provisional": edicion["provisional"]},
     }
     validar(doc)
@@ -84,7 +84,7 @@ def validar(doc: dict) -> None:
     """Esquema (lista blanca de campos y formatos) y privacidad. Los mensajes no llevan valores."""
     from jsonschema import Draft202012Validator
 
-    ruta = cimiento.raiz() / "contracts" / "estado" / f"v{VERSION_ESQUEMA}" / "estado.schema.json"
+    ruta = collacion.raiz() / "contracts" / "estado" / f"v{VERSION_ESQUEMA}" / "estado.schema.json"
     error = next(Draft202012Validator(json.loads(ruta.read_text(encoding="utf-8"))).iter_errors(doc), None)
     if error is not None:
         raise ErrorCaptura("E_ESQUEMA_ESTADO", f"estado.json no cumple su esquema ({error.validator})")

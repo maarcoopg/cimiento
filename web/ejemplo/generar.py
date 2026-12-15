@@ -21,8 +21,8 @@ sys.path[:0] = [str(RAIZ), str(RAIZ / "src")]
 
 from tests import sinteticos  # noqa: E402
 
-from cimiento import cartografia  # noqa: E402
-from cimiento.captura import cargar_config  # noqa: E402
+from collacion import cartografia  # noqa: E402
+from collacion.captura import cargar_config  # noqa: E402
 
 
 def construir_lanzamiento(datos: Path) -> None:
@@ -50,7 +50,7 @@ def construir_lanzamiento(datos: Path) -> None:
 
 def exportar(datos: Path, caso: str) -> None:
     salida = datos.parent / f"oro-{caso}"
-    orden = [sys.executable, "-m", "cimiento", "exportar-oro", "--datos", str(datos), "--salida", str(salida)]
+    orden = [sys.executable, "-m", "collacion", "exportar-oro", "--datos", str(datos), "--salida", str(salida)]
     subprocess.run(orden, check=True, cwd=RAIZ, stdout=subprocess.DEVNULL)
     destino = RAIZ / "web/ejemplo" / caso
     destino.mkdir(exist_ok=True)

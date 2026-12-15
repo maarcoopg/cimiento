@@ -5,7 +5,7 @@ from __future__ import annotations
 import duckdb
 import pytest
 
-from cimiento import errores, fuente, geo, privacidad
+from collacion import errores, fuente, geo, privacidad
 
 
 @pytest.mark.parametrize(

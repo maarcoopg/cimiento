@@ -3,8 +3,8 @@ requires = ["setuptools==80.9.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "cimiento"
-version = "0.5.0"
+name = "collacion"
+version = "0.6.0"
 description = "Captura diaria con detección de cambios del Registro de Turismo de Andalucía (OpenRTA), provincia de Sevilla."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -37,13 +37,13 @@ build = [
 ]
 
 [project.scripts]
-cimiento = "cimiento.cli:main"
+collacion = "collacion.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-cimiento = ["py.typed"]
+collacion = ["py.typed"]
 
 [tool.ruff]
 line-length = 120

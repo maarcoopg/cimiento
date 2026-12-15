@@ -4,7 +4,7 @@
   "primer_mes": "2026-01",
   "ultimo_mes": "2026-04",
   "versiones": {
-    "cimiento": "0.4.0",
+    "collacion": "0.4.0",
     "contrato_fuente": 1
   },
   "parametros": {

@@ -1,5 +1,5 @@
 # Docker Compose: `docker compose run --rm test` (pruebas) y
-# `DATOS=../cimiento-datos docker compose run --rm captura` (captura real).
+# `DATOS=../collacion-datos docker compose run --rm captura` (captura real).
 services:
   test:
     build: .
@@ -10,4 +10,4 @@ services:
     build: .
     command: ["capturar", "--datos", "/datos"]
     volumes:
-      - ${DATOS:-../cimiento-datos}:/datos
+      - ${DATOS:-../collacion-datos}:/datos

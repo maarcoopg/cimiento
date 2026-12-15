@@ -59,18 +59,18 @@ jobs:
         run: python -m pytest -p no:cacheprovider -n auto
       - name: dbt build (repo de datos sintético)
         env:
-          CIMIENTO_DATOS: ${{ runner.temp }}/datos
-          CIMIENTO_PLATA: ${{ runner.temp }}/plata.duckdb
+          COLLACION_DATOS: ${{ runner.temp }}/datos
+          COLLACION_PLATA: ${{ runner.temp }}/plata.duckdb
         run: |
-          python -m tests.sinteticos "$CIMIENTO_DATOS"
+          python -m tests.sinteticos "$COLLACION_DATOS"
           dbt build --project-dir dbt --profiles-dir dbt
       - name: Capa oro y documentación de dbt (solo datos sintéticos)
         env:
-          CIMIENTO_DATOS: ${{ runner.temp }}/datos-oro
-          CIMIENTO_PLATA: ${{ runner.temp }}/oro.duckdb
+          COLLACION_DATOS: ${{ runner.temp }}/datos-oro
+          COLLACION_PLATA: ${{ runner.temp }}/oro.duckdb
         run: |
-          python -m tests.sinteticos --oro "$CIMIENTO_DATOS"
-          python -m cimiento exportar-oro --datos "$CIMIENTO_DATOS" --salida "${{ runner.temp }}/oro"
+          python -m tests.sinteticos --oro "$COLLACION_DATOS"
+          python -m collacion exportar-oro --datos "$COLLACION_DATOS" --salida "${{ runner.temp }}/oro"
           dbt build --project-dir dbt --profiles-dir dbt
           dbt docs generate --project-dir dbt --profiles-dir dbt
 

@@ -1,4 +1,4 @@
--- Registro de ejecuciones. Las líneas ilegibles se saltan, igual que en cimiento.almacen.
+-- Registro de ejecuciones. Las líneas ilegibles se saltan, igual que en collacion.almacen.
 select
     coalesce(tipo, 'captura') as tipo,
     estado,

@@ -1,11 +1,11 @@
 # Capa plata (PLAN §2): observaciones válidas, versiones SCD2, bajas inferidas y eventos; y capa
 # oro (modelos mart_*): agregados publicables, ya con supresión estadística.
-# Uso (rutas absolutas): CIMIENTO_DATOS=<repo de datos> CIMIENTO_PLATA=<fichero .duckdb> \
+# Uso (rutas absolutas): COLLACION_DATOS=<repo de datos> COLLACION_PLATA=<fichero .duckdb> \
 #      dbt build --project-dir dbt --profiles-dir dbt
-name: cimiento
+name: collacion
 version: "0.1.0"
 config-version: 2
-profile: cimiento
+profile: collacion
 require-dbt-version: [">=1.12.0", "<2.0.0"]
 
 model-paths: [models]
@@ -39,7 +39,7 @@ on-run-start:
   - "{{ validar_parametros() }}"
 
 models:
-  cimiento:
+  collacion:
     # Tablas, no vistas sobre ficheros: cada ejecución fija lo que leyó del bronce.
     +materialized: table
     oro:

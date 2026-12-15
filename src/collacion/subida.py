@@ -2,7 +2,7 @@
 
 Solo biblioteca estándar: el workflow lo usa también cuando la instalación ha fallado.
 
-    PYTHONPATH=src python -m cimiento.subida --datos <repo> --ejecucion <id> --mensaje "captura"
+    PYTHONPATH=src python -m collacion.subida --datos <repo> --ejecucion <id> --mensaje "captura"
 
 1. Un push atómico: `main` avanza sin forzar y `geo` se reemplaza solo si sigue como se leyó.
 2. Si se rechaza, rehace el mismo cambio sobre el `main` y la `geo` actuales y lo reintenta. Solo sabe
@@ -22,8 +22,8 @@ import tempfile
 import time
 from pathlib import Path
 
-from cimiento import geo
-from cimiento.errores import ErrorCaptura, motivo
+from collacion import geo
+from collacion.errores import ErrorCaptura, motivo
 
 INTENTOS = 4
 BOT = "github-actions[bot]"
@@ -63,7 +63,7 @@ def rehacer(repo: Path, base: str, commit: str, actual: str) -> str:
     conflicto = ErrorCaptura("E_CONFLICTO", "el cambio no se puede poner encima de main sin pisar nada")
     if set(antes) - set(despues):
         raise conflicto
-    with tempfile.TemporaryDirectory(prefix="cimiento_subida_") as tmp:
+    with tempfile.TemporaryDirectory(prefix="collacion_subida_") as tmp:
         indice = Path(tmp) / "index"
         _git(repo, "read-tree", actual, indice=indice)
         for ruta, nuevo in despues.items():
@@ -130,13 +130,13 @@ def subir(datos: Path, ejecucion: str, mensaje: str, geo_remota: str | None = No
         if _empujar(repo, commit, geo_remota):
             return {"estado": "ok", "intentos": intento + 1}
         try:
-            _git(repo, "fetch", "--quiet", "--depth=1", "origin", "+refs/heads/main:refs/cimiento/main")
-            actual = _texto(repo, "rev-parse", "refs/cimiento/main")
+            _git(repo, "fetch", "--quiet", "--depth=1", "origin", "+refs/heads/main:refs/collacion/main")
+            actual = _texto(repo, "rev-parse", "refs/collacion/main")
             commit = rehacer(repo, base, original, actual) if original != base else actual
             if geo_remota is not None and (nueva := _remoto(repo, "geo")) != geo_remota:
                 if nueva:
-                    _git(repo, "fetch", "--quiet", "--depth=1", "origin", "+refs/heads/geo:refs/cimiento/geo")
-                    nueva = _texto(repo, "rev-parse", "refs/cimiento/geo")
+                    _git(repo, "fetch", "--quiet", "--depth=1", "origin", "+refs/heads/geo:refs/collacion/geo")
+                    nueva = _texto(repo, "rev-parse", "refs/collacion/geo")
                 geo.fusionar(repo, nueva, geo_base, geo_local)
                 geo_remota = nueva
         except ErrorCaptura as e:
@@ -150,7 +150,7 @@ def subir(datos: Path, ejecucion: str, mensaje: str, geo_remota: str | None = No
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="cimiento.subida")
+    ap = argparse.ArgumentParser(prog="collacion.subida")
     ap.add_argument("--datos", type=Path, required=True)
     ap.add_argument("--ejecucion", required=True, help="<run_id>-<run_attempt>")
     ap.add_argument("--mensaje", required=True, choices=["captura", "modelado"])

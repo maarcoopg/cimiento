@@ -21,11 +21,11 @@ from pathlib import Path
 import duckdb
 import yaml
 
-import cimiento
-from cimiento import cartografia, deduccion, privacidad
-from cimiento.captura import cargar_config
-from cimiento.contrato import cargar_contrato
-from cimiento.errores import ErrorCaptura
+import collacion
+from collacion import cartografia, deduccion, privacidad
+from collacion.captura import cargar_config
+from collacion.contrato import cargar_contrato
+from collacion.errores import ErrorCaptura
 
 VERSION_ESQUEMA = 1
 ATRIBUCION_REGISTRO = {
@@ -157,14 +157,14 @@ def _cartografias(directorio: Path, barrios: dict) -> list[dict]:
 
 
 def componer_meta(ciudad: dict, barrios: dict, contenidos: dict[str, bytes], cartografias: list[dict]) -> dict:
-    with open(cimiento.raiz() / "dbt" / "dbt_project.yml", encoding="utf-8") as f:
+    with open(collacion.raiz() / "dbt" / "dbt_project.yml", encoding="utf-8") as f:
         parametros = yaml.safe_load(f)["vars"]
     return {
         "esquema": VERSION_ESQUEMA,
         "datos_hasta": ciudad["inscripciones_registrales"]["fecha_observacion"],
         "primer_mes": ciudad["meses"][0]["mes"],
         "ultimo_mes": ciudad["meses"][-1]["mes"],
-        "versiones": {"cimiento": cimiento.__version__, "contrato_fuente": cargar_contrato()["version"]},
+        "versiones": {"collacion": collacion.__version__, "contrato_fuente": cargar_contrato()["version"]},
         "parametros": {"min_celda": parametros["min_celda"], "n_ausencias": parametros["n_ausencias"]},
         "atribuciones": [ATRIBUCION_REGISTRO],
         "cartografias": cartografias,
@@ -177,7 +177,7 @@ def validar(docs: dict[str, dict]) -> None:
     """Esquemas (lista blanca de campos), privacidad y deducción. Los mensajes no llevan valores."""
     from jsonschema import Draft202012Validator
 
-    esquemas = cimiento.raiz() / "contracts" / "oro" / f"v{VERSION_ESQUEMA}"
+    esquemas = collacion.raiz() / "contracts" / "oro" / f"v{VERSION_ESQUEMA}"
     for nombre, doc in docs.items():
         esquema = json.loads((esquemas / nombre.replace(".json", ".schema.json")).read_text(encoding="utf-8"))
         error = next(Draft202012Validator(esquema).iter_errors(doc), None)
@@ -197,9 +197,9 @@ def construir(datos: Path, trabajo: Path, directorio_cartografia: Path, hasta_me
     """`dbt build` completo (modelos y tests) en un directorio de trabajo. Devuelve la base privada."""
     base = trabajo / "plata.duckdb"
     env = os.environ | {
-        "CIMIENTO_DATOS": str(datos.resolve()),
-        "CIMIENTO_PLATA": str(base),
-        "CIMIENTO_CARTOGRAFIA": str(directorio_cartografia),
+        "COLLACION_DATOS": str(datos.resolve()),
+        "COLLACION_PLATA": str(base),
+        "COLLACION_CARTOGRAFIA": str(directorio_cartografia),
         "DBT_TARGET_PATH": str(trabajo / "target"),
         "DBT_LOG_PATH": str(trabajo / "logs"),
         "DO_NOT_TRACK": "1",
@@ -209,7 +209,7 @@ def construir(datos: Path, trabajo: Path, directorio_cartografia: Path, hasta_me
     if hasta_mes:
         orden += ["--vars", json.dumps({"oro_hasta_mes": hasta_mes})]
     r = subprocess.run(
-        [*orden, "--project-dir", "dbt", "--profiles-dir", "dbt"], cwd=cimiento.raiz(), env=env, capture_output=True
+        [*orden, "--project-dir", "dbt", "--profiles-dir", "dbt"], cwd=collacion.raiz(), env=env, capture_output=True
     )
     if r.returncode != 0:
         try:
@@ -289,7 +289,7 @@ def exportar(
     # Lo primero: si lo que sigue falla, la última salida válida tiene que estar en su sitio.
     recuperada = recuperar(salida)
     directorio = directorio_cartografia or cartografia.directorio(cargar_config()["barrios"])
-    with tempfile.TemporaryDirectory(prefix="cimiento_oro_", ignore_cleanup_errors=True) as tmp:
+    with tempfile.TemporaryDirectory(prefix="collacion_oro_", ignore_cleanup_errors=True) as tmp:
         ciudad, barrios = componer(construir(datos, Path(tmp), directorio, hasta_mes))
     if hasta_mes:
         ultimo = ciudad["meses"][-1]

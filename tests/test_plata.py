@@ -13,8 +13,8 @@ from pathlib import Path
 import duckdb
 import pytest
 
-from cimiento.almacen import Almacen, ruta_relativa
-from cimiento.captura import cargar_config, liberar_cuarentena
+from collacion.almacen import Almacen, ruta_relativa
+from collacion.captura import cargar_config, liberar_cuarentena
 from tests.sinteticos import CASOS, OBSERVADOS, codigo, construir, dia, ejecutar_dia, filas_del_dia, sustituir
 
 RAIZ = Path(__file__).resolve().parents[1]
@@ -36,15 +36,15 @@ def dbt(datos: Path, salida: Path, *args: str) -> subprocess.CompletedProcess:
     """`dbt build` con todo lo que escribe (base, SQL compilado y registros) dentro de `salida`."""
     salida.mkdir(parents=True, exist_ok=True)
     env = os.environ | {
-        "CIMIENTO_DATOS": str(datos),
-        "CIMIENTO_PLATA": str(salida / "plata.duckdb"),
+        "COLLACION_DATOS": str(datos),
+        "COLLACION_PLATA": str(salida / "plata.duckdb"),
         "DBT_TARGET_PATH": str(salida / "target"),
         "DBT_LOG_PATH": str(salida / "logs"),
         "DO_NOT_TRACK": "1",
         "PYTHONUTF8": "1",
     }
     if (datos.parent / "carto").is_dir():  # cartografía sintética de la prueba, en vez de la del repo
-        env["CIMIENTO_CARTOGRAFIA"] = str(datos.parent / "carto")
+        env["COLLACION_CARTOGRAFIA"] = str(datos.parent / "carto")
     orden = [sys.executable, "-m", "dbt.cli.main", "--no-use-colors", "build", "--project-dir", "dbt"]
     return subprocess.run(
         [*orden, "--profiles-dir", "dbt", *args], cwd=RAIZ, env=env, capture_output=True, encoding="utf-8"

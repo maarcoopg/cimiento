@@ -1,12 +1,12 @@
-# Tubería diaria de OpenRTA. Este fichero va en el repo PRIVADO de datos (cimiento-datos),
+# Tubería diaria de OpenRTA. Este fichero va en el repo PRIVADO de datos (collacion-datos),
 # no en el repo de código: copiarlo a .github/workflows/captura.yml de ese repo.
 #
 # Dos trabajos: `capturar` descarga, valida y sube la captura; `modelar` construye los modelos con dbt,
 # decide si toca edición del oro y publica estado.json. La captura ya está a salvo cuando empieza el
 # segundo, así que un fallo del modelado no puede perderla.
 #
-# Un único secreto, CIMIENTO_PUBLICO_CLAVE (clave de despliegue que solo escribe en el repo
-# cimiento-publico), y solo lo ve el paso que sube. Sin ella, la tubería funciona y no publica.
+# Un único secreto, COLLACION_PUBLICO_CLAVE (clave de despliegue que solo escribe en el repo
+# collacion-publico), y solo lo ve el paso que sube. Sin ella, la tubería funciona y no publica.
 # Operación y alta de la clave: docs/operacion.md del repo de código.
 name: captura-diaria
 
@@ -66,7 +66,7 @@ jobs:
       - name: Código público en ese commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: maarcoopg/cimiento
+          repository: maarcoopg/collacion
           ref: ${{ steps.ref.outputs.sha }}
           path: codigo
           persist-credentials: false
@@ -106,7 +106,7 @@ jobs:
         timeout-minutes: 35
         run: |
           set +e
-          python -m cimiento capturar --datos datos
+          python -m collacion capturar --datos datos
           echo "codigo=$?" >> "$GITHUB_OUTPUT"
 
       - name: Guardar en el repo de datos
@@ -117,7 +117,7 @@ jobs:
           PYTHONPATH: codigo/src
           GEO_REMOTA: ${{ steps.geo.outputs.remoto }}
         run: >-
-          python -m cimiento.subida --datos datos --mensaje captura
+          python -m collacion.subida --datos datos --mensaje captura
           --ejecucion "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" --geo-remota "$GEO_REMOTA"
 
       - name: Resultado
@@ -136,7 +136,7 @@ jobs:
     timeout-minutes: 20
     env:
       # Solo si existe, nunca su valor.
-      HAY_CLAVE: ${{ secrets.CIMIENTO_PUBLICO_CLAVE != '' }}
+      HAY_CLAVE: ${{ secrets.COLLACION_PUBLICO_CLAVE != '' }}
     steps:
       - name: Repo de datos, ya con la captura de hoy
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -156,7 +156,7 @@ jobs:
       - name: Código público en ese commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: maarcoopg/cimiento
+          repository: maarcoopg/collacion
           ref: ${{ steps.ref.outputs.sha }}
           path: codigo
           persist-credentials: false
@@ -173,7 +173,7 @@ jobs:
           PYTHONPATH: codigo/src
           EJECUCION: ${{ needs.capturar.outputs.ejecucion || format('{0}-{1}', github.run_id, github.run_attempt) }}
           INICIO: ${{ needs.capturar.outputs.inicio }}
-        run: python -m cimiento.intento --datos datos --ejecucion "$EJECUCION" --inicio "$INICIO"
+        run: python -m collacion.intento --datos datos --ejecucion "$EJECUCION" --inicio "$INICIO"
 
       - name: Instalar (dependencias con hashes; el paquete sin dependencias)
         id: instalar
@@ -184,12 +184,12 @@ jobs:
       - name: dbt build (solo queda el resumen de calidad)
         id: modelado
         if: needs.capturar.outputs.codigo == '0'
-        run: python -m cimiento modelar --datos datos
+        run: python -m collacion modelar --datos datos
 
       - name: Edición del oro, si la cadencia lo permite
         # Sin clave no se genera: una edición que nadie ve gastaría la única provisional.
         if: steps.modelado.outcome == 'success' && env.HAY_CLAVE == 'true'
-        run: python -m cimiento edicion --datos datos
+        run: python -m collacion edicion --datos datos
 
       - name: Guardar el resumen y la edición en el repo de datos
         id: guardar
@@ -198,12 +198,12 @@ jobs:
         env:
           PYTHONPATH: codigo/src
         run: >-
-          python -m cimiento.subida --datos datos --mensaje modelado
+          python -m collacion.subida --datos datos --mensaje modelado
           --ejecucion "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
 
       - name: Aviso si no hay clave de publicación
         if: ${{ !cancelled() && env.HAY_CLAVE != 'true' }}
-        run: echo "::warning::No existe el secreto CIMIENTO_PUBLICO_CLAVE, así que no se publica nada."
+        run: echo "::warning::No existe el secreto COLLACION_PUBLICO_CLAVE, así que no se publica nada."
 
       - name: Preparar y comprobar la publicación
         id: preparar
@@ -212,20 +212,20 @@ jobs:
           GIT_TERMINAL_PROMPT: "0"
         # Aquí todavía no hay clave. Lo que se comprueba es el commit que el paso siguiente sube tal cual.
         run: |
-          git clone --quiet --depth 1 https://github.com/maarcoopg/cimiento-publico.git publico
+          git clone --quiet --depth 1 https://github.com/maarcoopg/collacion-publico.git publico
           git -C publico symbolic-ref HEAD refs/heads/main
-          python -m cimiento preparar-publicacion --datos datos --destino publico
+          python -m collacion preparar-publicacion --datos datos --destino publico
           git -C publico config user.name "github-actions[bot]"
           git -C publico config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git -C publico add -A
           git -C publico commit -q -m "estado $(date -u +%F)"
           test -z "$(git -C publico status --porcelain --ignored)"
-          python -m cimiento comprobar-publicacion --destino publico
+          python -m collacion comprobar-publicacion --destino publico
 
-      - name: Subir a cimiento-publico
+      - name: Subir a collacion-publico
         if: ${{ !cancelled() && steps.preparar.outcome == 'success' }}
         env:
-          CLAVE: ${{ secrets.CIMIENTO_PUBLICO_CLAVE }}
+          CLAVE: ${{ secrets.COLLACION_PUBLICO_CLAVE }}
           # Huella publicada por GitHub (https://api.github.com/meta), comprobada el 15/12/2026:
           # SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU
           HOST_GITHUB: github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
@@ -239,4 +239,4 @@ jobs:
           ssh="$ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$dir/known_hosts"
           ssh="$ssh -o GlobalKnownHostsFile=/dev/null -o HostKeyAlgorithms=ssh-ed25519"
           GIT_SSH_COMMAND="$ssh" git -C publico -c core.hooksPath=/dev/null \
-            push git@github.com:maarcoopg/cimiento-publico.git HEAD:refs/heads/main
+            push git@github.com:maarcoopg/collacion-publico.git HEAD:refs/heads/main

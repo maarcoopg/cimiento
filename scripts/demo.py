@@ -43,11 +43,11 @@ class Fallo(Exception):
 
 def entorno() -> dict[str, str]:
     """Variables de los procesos hijos. Nada de lo que tuviera puesto quien ejecuta puede desviar las rutas."""
-    limpio = {k: v for k, v in os.environ.items() if not k.startswith(("CIMIENTO_", "DBT_", "PYTHON", "VITE_"))}
+    limpio = {k: v for k, v in os.environ.items() if not k.startswith(("COLLACION_", "DBT_", "PYTHON", "VITE_"))}
     return limpio | {
-        "CIMIENTO_DATOS": str(DATOS),
-        "CIMIENTO_PLATA": str(PLATA),
-        "CIMIENTO_ORO_DEMO": str(ORO),
+        "COLLACION_DATOS": str(DATOS),
+        "COLLACION_PLATA": str(PLATA),
+        "COLLACION_ORO_DEMO": str(ORO),
         "DBT_TARGET_PATH": str(DEMO / "target"),
         "DBT_LOG_PATH": str(REGISTROS),
         "DO_NOT_TRACK": "1",
@@ -121,7 +121,7 @@ def preparar_python() -> str:
     except Fallo as e:
         raise Fallo(f"{e}\n\nEn Debian o Ubuntu suele faltar el paquete python3-venv.") from None
     ejecutar("pip", PY, "-m", "pip", "install", "--require-hashes", "-r", LOCK)
-    ejecutar("pip-cimiento", PY, "-m", "pip", "install", "--no-deps", "--no-build-isolation", "-e", RAIZ)
+    ejecutar("pip-collacion", PY, "-m", "pip", "install", "--no-deps", "--no-build-isolation", "-e", RAIZ)
     marca.write_text(huella.hexdigest(), encoding="utf-8")
     return "dependencias instaladas en .demo/venv"
 
@@ -146,8 +146,8 @@ def dbt() -> str:
 
 def oro() -> str:
     """Vuelve a construir en un temporal, como en producción, y solo escribe si pasa todos los controles."""
-    ejecutar("oro", PY, "-m", "cimiento", "exportar-oro", "--datos", DATOS, "--salida", ORO)
-    ejecutar("comprobar-oro", PY, "-m", "cimiento", "comprobar-oro", "--salida", ORO)
+    ejecutar("oro", PY, "-m", "collacion", "exportar-oro", "--datos", DATOS, "--salida", ORO)
+    ejecutar("comprobar-oro", PY, "-m", "collacion", "comprobar-oro", "--salida", ORO)
     ciudad = json.loads((ORO / "ciudad.json").read_text(encoding="utf-8"))
     barrios = json.loads((ORO / "barrios.json").read_text(encoding="utf-8"))
     lineas = ["ciudad.json, barrios.json y meta.json en .demo/oro"]
@@ -236,7 +236,9 @@ def demo(args: argparse.Namespace) -> None:
     PLATA.unlink(missing_ok=True)
 
     if os.name == "nt" and len(str(RAIZ)) > RUTA_MAX_WINDOWS:
-        print("AVISO: la ruta de este clon es larga. Si falla la instalación, clónalo en una más corta (C:\\cimiento).")
+        print(
+            "AVISO: la ruta de este clon es larga. Si falla la instalación, clónalo en una más corta (C:\\collacion)."
+        )
     print("Todos los datos son sintéticos: ninguna cifra es real.")
     paso("1. Entorno de Python (la primera vez descarga unos 170 MB)", preparar_python)
     paso("2. Bronce: captura diaria con una fuente falsa", bronce)

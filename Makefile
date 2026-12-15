@@ -1,9 +1,9 @@
 # Atajos. Sin make, ejecutar las órdenes equivalentes a mano; la demo es `python scripts/demo.py`.
 PY ?= .venv/bin/python
-DATOS ?= ../cimiento-datos
+DATOS ?= ../collacion-datos
 # Salida de dbt, fuera del repo: se puede borrar y regenerar desde el bronce.
 PLATA ?= $(DATOS)/.staging/plata.duckdb
-DEMO ?= /tmp/cimiento-demo
+DEMO ?= /tmp/collacion-demo
 ORO ?= ../oro
 DBT = $(dir $(PY))dbt build --project-dir dbt --profiles-dir dbt
 
@@ -31,26 +31,26 @@ test:
 	$(PY) -m pytest -n auto
 
 captura:
-	$(PY) -m cimiento capturar --datos $(DATOS)
+	$(PY) -m collacion capturar --datos $(DATOS)
 
 plata:
 	mkdir -p $(dir $(PLATA))
-	CIMIENTO_DATOS=$(abspath $(DATOS)) CIMIENTO_PLATA=$(abspath $(PLATA)) $(DBT)
+	COLLACION_DATOS=$(abspath $(DATOS)) COLLACION_PLATA=$(abspath $(PLATA)) $(DBT)
 
 # dbt build sobre un repo de datos sintético (ningún dato real).
 plata-demo:
 	rm -rf $(DEMO)
 	$(PY) -m tests.sinteticos $(DEMO)/datos
-	CIMIENTO_DATOS=$(abspath $(DEMO))/datos CIMIENTO_PLATA=$(abspath $(DEMO))/plata.duckdb $(DBT)
+	COLLACION_DATOS=$(abspath $(DEMO))/datos COLLACION_PLATA=$(abspath $(DEMO))/plata.duckdb $(DBT)
 
 # JSON publicables. Conserva los anteriores si falla algo.
 oro:
-	$(PY) -m cimiento exportar-oro --datos $(DATOS) --salida $(ORO)
+	$(PY) -m collacion exportar-oro --datos $(DATOS) --salida $(ORO)
 
 oro-demo:
 	rm -rf $(DEMO)
 	$(PY) -m tests.sinteticos --oro $(DEMO)/datos
-	$(PY) -m cimiento exportar-oro --datos $(DEMO)/datos --salida $(DEMO)/oro
+	$(PY) -m collacion exportar-oro --datos $(DEMO)/datos --salida $(DEMO)/oro
 
 # Todo el recorrido con datos sintéticos, web incluida. Crea su propio entorno en .demo/.
 demo:

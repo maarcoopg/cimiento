@@ -12,7 +12,7 @@ cargarCiudad()
       h(
         'p',
         {},
-        `La edición publicada llega hasta el ${fechaLarga(meta.datos_hasta)} (Cimiento ${meta.version}, contrato de la fuente ${meta.contrato_fuente}). Declara estas atribuciones:`,
+        `La edición publicada llega hasta el ${fechaLarga(meta.datos_hasta)} (Collación ${meta.version}, contrato de la fuente ${meta.contrato_fuente}). Declara estas atribuciones:`,
       ),
       h('ul', {}, ...meta.atribuciones.map((a) => h('li', {}, `${a.atribucion} `, h('a', { href: a.licencia_url }, 'Ver licencia')))),
     ),

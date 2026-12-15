@@ -7,8 +7,8 @@ import threading
 
 import pytest
 
-from cimiento import almacen, captura, geo, privacidad
-from cimiento.almacen import Almacen
+from collacion import almacen, captura, geo, privacidad
+from collacion.almacen import Almacen
 from tests.adversarial.util import (
     a_bytes,
     auditar_datos,

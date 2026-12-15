@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from cimiento import geo, intento, subida
-from cimiento.almacen import Almacen
+from collacion import geo, intento, subida
+from collacion.almacen import Almacen
 from tests.sinteticos import ejecutar_fecha, filas_oro
 
 OPS = "ops/pipeline_runs.jsonl"
@@ -184,7 +184,7 @@ def test_subida_intento_y_vigilancia_no_necesitan_dependencias():
     """Con `-S` no hay site-packages: es lo que hay en la máquina si la instalación falla."""
     import sys
 
-    codigo = "import sys; sys.path.insert(0, 'src'); import cimiento.subida, cimiento.intento, cimiento.vigilancia"
+    codigo = "import sys; sys.path.insert(0, 'src'); import collacion.subida, collacion.intento, collacion.vigilancia"
     raiz = Path(__file__).resolve().parents[1]
     r = subprocess.run([sys.executable, "-S", "-E", "-c", codigo], cwd=raiz, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr

@@ -14,12 +14,12 @@ from urllib.parse import urljoin, urlsplit
 import duckdb
 import requests
 
-from cimiento.errores import ErrorCaptura
+from collacion.errores import ErrorCaptura
 
 CHUNK = 1 << 20
 URL_ULTIMA_ACTUALIZACION = "https://datos.juntadeandalucia.es/api/v0/openrta/search/lastUpdateData"
 URL_RECUENTO = "https://datos.juntadeandalucia.es/api/v0/openrta/count"
-CABECERAS = {"User-Agent": "cimiento-captura/0.1 (datos abiertos; uso no comercial)"}
+CABECERAS = {"User-Agent": "collacion-captura/0.1 (datos abiertos; uso no comercial)"}
 REDIRECCIONES = {301, 302, 303, 307, 308}
 # Barras invertidas, espacios y controles: cada analizador de URL los interpreta a su manera.
 RE_URL_AMBIGUA = re.compile(r"[\\\s\x00-\x1f\x7f]")

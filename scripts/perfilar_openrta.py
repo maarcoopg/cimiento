@@ -1,7 +1,7 @@
-"""Atajo de F0: equivale a `python -m cimiento perfilar`.
+"""Atajo de F0: equivale a `python -m collacion perfilar`.
 
-La lógica vive en el paquete `src/cimiento/` (perfil, contrato, descarga). La captura
-de F0 (`--capturar`) se sustituye por `python -m cimiento capturar --datos <repo_datos>`.
+La lógica vive en el paquete `src/collacion/` (perfil, contrato, descarga). La captura
+de F0 (`--capturar`) se sustituye por `python -m collacion capturar --datos <repo_datos>`.
 
 Uso:
     python scripts/perfilar_openrta.py [--local fichero.json] [--informe perfil.json]
@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from cimiento.cli import main
+from collacion.cli import main
 
 if __name__ == "__main__":
     raise SystemExit(main(["perfilar", *sys.argv[1:]]))

@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   vigilar:
-    if: github.repository == 'maarcoopg/cimiento'
+    if: github.repository == 'maarcoopg/collacion'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -30,7 +30,7 @@ jobs:
       - name: Leer estado.json y abrir o cerrar el issue
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          # Variable del repo, opcional: con «true», que cimiento-publico no exista también es un fallo.
+          # Variable del repo, opcional: con «true», que collacion-publico no exista también es un fallo.
           VIGILANCIA_ACTIVA: ${{ vars.VIGILANCIA_ACTIVA }}
           PYTHONPATH: src
-        run: python3 -m cimiento.vigilancia
+        run: python3 -m collacion.vigilancia

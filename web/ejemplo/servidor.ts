@@ -5,10 +5,10 @@ import type { Connect, Plugin } from 'vite';
 /**
  * Sirve datos de ejemplo en `/ejemplo/<caso>/` con `npm run dev` y `npm run ejemplo`. Nunca se copian a `dist/`.
  * Se elige con `?caso=`: lanzamiento (por defecto), meses, viejo, corrupto, mezclado, ausente y sin-estado.
- * `demo` sirve lo que acaba de generar `scripts/demo.py`, en el directorio de CIMIENTO_ORO_DEMO; su estado es simulado.
+ * `demo` sirve lo que acaba de generar `scripts/demo.py`, en el directorio de COLLACION_ORO_DEMO; su estado es simulado.
  */
 const H = 3_600_000;
-const ORO_DEMO = process.env.CIMIENTO_ORO_DEMO;
+const ORO_DEMO = process.env.COLLACION_ORO_DEMO;
 const CON_HISTORIA = ['meses', 'viejo', 'demo'];
 
 function estado(caso: string): string {
@@ -28,7 +28,7 @@ function estado(caso: string): string {
     fecha_fuente: fecha(exito.getTime()),
     dias,
     calidad: { pasados: 212, avisos: 1, fallos: 0 },
-    versiones: { cimiento: '0.4.0', codigo_sha: '9528b77247f933ced0b9ba4375a5e80ff08b9c64' },
+    versiones: { collacion: '0.4.0', codigo_sha: '9528b77247f933ced0b9ba4375a5e80ff08b9c64' },
     oro: { edicion: caso === 'meses' || caso === 'demo' ? '2026-04' : '2026-12', provisional: true },
   });
 }

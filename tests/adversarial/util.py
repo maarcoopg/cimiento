@@ -20,9 +20,9 @@ from pathlib import Path
 
 import duckdb
 
-from cimiento import captura
-from cimiento.almacen import MANIFIESTO, ZONAS, Almacen
-from cimiento.contrato import cargar_contrato
+from collacion import captura
+from collacion.almacen import MANIFIESTO, ZONAS, Almacen
+from collacion.contrato import cargar_contrato
 from tests.conftest import EMAIL_FALSO, TELEFONO_FALSO, generar_filas
 
 CONTRATO = cargar_contrato()

@@ -12,8 +12,8 @@ import re
 import sys
 from pathlib import Path
 
-from cimiento.almacen import Almacen
-from cimiento.errores import ErrorCaptura, motivo
+from collacion.almacen import Almacen
+from collacion.errores import ErrorCaptura, motivo
 
 
 def anotar(datos: Path, ejecucion: str, inicio: str | None = None) -> bool:
@@ -40,7 +40,7 @@ def anotar(datos: Path, ejecucion: str, inicio: str | None = None) -> bool:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="cimiento.intento")
+    ap = argparse.ArgumentParser(prog="collacion.intento")
     ap.add_argument("--datos", type=Path, required=True)
     ap.add_argument("--ejecucion", required=True, help="<run_id>-<run_attempt> del trabajo de captura")
     ap.add_argument("--inicio", help="inicio de ese trabajo (ISO, UTC)")

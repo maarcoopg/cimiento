@@ -3,7 +3,7 @@
 Se ejecuta en el repo público de código (.github/workflows/vigilancia.yml), fuera de la tubería, para
 que avise aunque esta no llegue ni a arrancar. Solo usa la biblioteca estándar: no instala nada.
 
-    PYTHONPATH=src python -m cimiento.vigilancia
+    PYTHONPATH=src python -m collacion.vigilancia
 
 Abre un único issue `pipeline-fallo` si el último éxito supera 36 h o si el estado no se puede leer, y
 lo cierra al recuperarse. Mientras el repo de publicación no exista, no hace nada.
@@ -24,11 +24,11 @@ from itertools import pairwise
 from pathlib import Path
 
 API = "https://api.github.com"
-REPO_PUBLICO = "maarcoopg/cimiento-publico"
+REPO_PUBLICO = "maarcoopg/collacion-publico"
 URL_ESTADO = f"https://raw.githubusercontent.com/{REPO_PUBLICO}/main/estado.json"
 ETIQUETA = "pipeline-fallo"
 # Distingue los issues de la vigilancia de los que alguien abra a mano con la misma etiqueta.
-MARCA = "<!-- cimiento:vigilancia -->"
+MARCA = "<!-- collacion:vigilancia -->"
 MAX_HORAS = 36
 MAX_BYTES = 100_000
 
@@ -176,7 +176,7 @@ def vigilar(pedir: Peticion, repo: str, ahora: dt.datetime, activa: bool = False
 
 def peticion_real(token: str, espera_s: float = 10) -> Peticion:
     def pedir(metodo: str, url: str, cuerpo: dict | None) -> tuple[int, bytes]:
-        cabeceras = {"User-Agent": "cimiento-vigilancia"}
+        cabeceras = {"User-Agent": "collacion-vigilancia"}
         if url.startswith(API + "/"):  # el token solo viaja a la API
             cabeceras |= {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"}
         datos = json.dumps(cuerpo).encode() if cuerpo is not None else None

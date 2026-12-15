@@ -9,11 +9,11 @@ from pathlib import Path
 
 import pytest
 
-from cimiento import captura, geo, privacidad
-from cimiento.almacen import Almacen
-from cimiento.barrios import COLUMNAS as COLUMNAS_BARRIOS
-from cimiento.cli import main
-from cimiento.errores import ErrorCaptura
+from collacion import captura, geo, privacidad
+from collacion.almacen import Almacen
+from collacion.barrios import COLUMNAS as COLUMNAS_BARRIOS
+from collacion.cli import main
+from collacion.errores import ErrorCaptura
 from tests.conftest import CELDAS_BASE, EMAIL_FALSO, TELEFONO_FALSO, escribir_json, generar_filas
 
 DIA1 = dt.datetime(2026, 12, 14, 14, 0, tzinfo=dt.UTC)
@@ -27,7 +27,7 @@ def ejecutar(datos: Path, filas: list[dict], ahora: dt.datetime, **kw) -> dict:
 
     def descargador(_url, destino):
         destino.write_bytes(origen.read_bytes())
-        from cimiento import fuente
+        from collacion import fuente
 
         return {"url": "sintetica", "sha256": fuente.sha256_fichero(destino), "bytes_recibidos": 1}
 
@@ -225,8 +225,8 @@ def test_registro_sensible_se_redacta():
 def test_importar_captura_f0(datos, tmp_path):
     import duckdb
 
-    from cimiento import contrato as contrato_mod
-    from cimiento import fuente
+    from collacion import contrato as contrato_mod
+    from collacion import fuente
 
     c = contrato_mod.cargar_contrato()
     origen = escribir_json(tmp_path / "f0.json", generar_filas())

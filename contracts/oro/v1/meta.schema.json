@@ -36,11 +36,11 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "cimiento",
+        "collacion",
         "contrato_fuente"
       ],
       "properties": {
-        "cimiento": {
+        "collacion": {
           "type": "string",
           "pattern": "^\\d+\\.\\d+\\.\\d+$"
         },

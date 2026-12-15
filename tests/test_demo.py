@@ -31,10 +31,10 @@ def test_los_datos_no_se_toman_por_el_repo_de_codigo(demo, tmp_path, monkeypatch
 
 
 def test_el_entorno_ignora_las_variables_de_quien_ejecuta(demo, monkeypatch):
-    monkeypatch.setenv("CIMIENTO_RAIZ", "otra")
-    monkeypatch.setenv("CIMIENTO_DATOS", "reales")
+    monkeypatch.setenv("COLLACION_RAIZ", "otra")
+    monkeypatch.setenv("COLLACION_DATOS", "reales")
     env = demo.entorno()
-    assert "CIMIENTO_RAIZ" not in env and env["CIMIENTO_DATOS"] == str(demo.DATOS)
+    assert "COLLACION_RAIZ" not in env and env["COLLACION_DATOS"] == str(demo.DATOS)
 
 
 def test_requisitos_iguales_a_los_declarados(demo):

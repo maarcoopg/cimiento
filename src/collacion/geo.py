@@ -21,14 +21,14 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from cimiento.errores import ErrorCaptura
+from collacion.errores import ErrorCaptura
 
 RE_ENTRADA = re.compile(r"^geo/capture_date=(\d{4}-\d{2}-\d{2})/rev=(\d+)/")
 AUTOR = {
-    "GIT_AUTHOR_NAME": "cimiento-captura",
-    "GIT_AUTHOR_EMAIL": "cimiento-captura@users.noreply.github.com",
-    "GIT_COMMITTER_NAME": "cimiento-captura",
-    "GIT_COMMITTER_EMAIL": "cimiento-captura@users.noreply.github.com",
+    "GIT_AUTHOR_NAME": "collacion-captura",
+    "GIT_AUTHOR_EMAIL": "collacion-captura@users.noreply.github.com",
+    "GIT_COMMITTER_NAME": "collacion-captura",
+    "GIT_COMMITTER_EMAIL": "collacion-captura@users.noreply.github.com",
 }
 
 
@@ -89,7 +89,7 @@ def reescribir_rama(
     if not es_repo_git(repo):
         return {"estado": "omitido", "motivo": "el directorio de datos no es un repositorio git"}
     limite = (hoy - dt.timedelta(days=retener_dias)).isoformat()
-    with tempfile.TemporaryDirectory(prefix="cimiento_geo_") as tmp:
+    with tempfile.TemporaryDirectory(prefix="collacion_geo_") as tmp:
         env = os.environ | AUTOR | {"GIT_INDEX_FILE": str(Path(tmp) / "index")}
         existia = _existe_rama(repo, rama)
         _git(repo, "read-tree", f"refs/heads/{rama}" if existia else "--empty", env=env)
@@ -139,7 +139,7 @@ def fusionar(repo: Path, remota: str, base: str, local: str, rama: str = "geo") 
     nuevas = {p: info for p, info in propias.items() if previas.get(p) != info}
     if any(p in remotas and remotas[p] != info for p, info in nuevas.items()):
         raise ErrorCaptura("E_GEO", "la rama geo remota ya tiene otras coordenadas para la misma revisión")
-    with tempfile.TemporaryDirectory(prefix="cimiento_geo_") as tmp:
+    with tempfile.TemporaryDirectory(prefix="collacion_geo_") as tmp:
         env = os.environ | AUTOR | {"GIT_INDEX_FILE": str(Path(tmp) / "index")}
         _git(repo, "read-tree", remota or "--empty", env=env)
         for ruta, info in nuevas.items():

@@ -13,10 +13,10 @@ import duckdb
 import pytest
 from shapely.geometry import box, mapping
 
-from cimiento import barrios, cartografia, fuente, geo
-from cimiento.almacen import Almacen, ruta_asignacion
-from cimiento.captura import asignar_barrios, cargar_config, liberar_cuarentena
-from cimiento.errores import ErrorCaptura
+from collacion import barrios, cartografia, fuente, geo
+from collacion.almacen import Almacen, ruta_asignacion
+from collacion.captura import asignar_barrios, cargar_config, liberar_cuarentena
+from collacion.errores import ErrorCaptura
 from tests.conftest import fila
 from tests.sinteticos import dia, ejecutar_dia
 from tests.test_plata import construir_plata, consulta, dbt, fallidos, sin_codigos

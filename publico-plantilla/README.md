@@ -1,8 +1,8 @@
-# Cimiento: datos publicados
+# Collación: datos publicados
 
 Viviendas de uso turístico de Sevilla por barrio y mes, y estado diario de la tubería que las calcula. Los ficheros los escribe un proceso automático; este README se mantiene a mano.
 
-Código, metodología y decisiones: <https://github.com/maarcoopg/cimiento>
+Código, metodología y decisiones: <https://github.com/maarcoopg/collacion>
 
 ## Ficheros
 
@@ -13,7 +13,7 @@ Código, metodología y decisiones: <https://github.com/maarcoopg/cimiento>
 | `oro/barrios.json` | Mensual | Viviendas y plazas por barrio y mes |
 | `oro/meta.json` | Mensual | Versiones, atribuciones, notas de lectura y huella SHA-256 de los otros dos ficheros del oro |
 
-`oro/` aparece con la primera edición. Los esquemas JSON están en [`contracts/`](https://github.com/maarcoopg/cimiento/tree/main/contracts).
+`oro/` aparece con la primera edición. Los esquemas JSON están en [`contracts/`](https://github.com/maarcoopg/collacion/tree/main/contracts).
 
 ## Antes de usar los datos
 
