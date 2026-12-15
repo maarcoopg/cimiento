@@ -189,7 +189,7 @@ def servir(puerto: int) -> subprocess.Popen:
                 raise Fallo(f"la web no ha arrancado. Registro: {REGISTROS / 'servidor.log'}")
             time.sleep(0.2)
         for nombre in ("ciudad.json", "barrios.json", "meta.json"):
-            with local.open(f"http://localhost:{puerto}/ejemplo/demo/{nombre}", timeout=10) as r:
+            with local.open(f"http://localhost:{puerto}/ejemplo/demo/oro/{nombre}", timeout=10) as r:
                 if r.read() != (ORO / nombre).read_bytes():
                     raise Fallo(f"la web no sirve el {nombre} recién generado")
     except BaseException:

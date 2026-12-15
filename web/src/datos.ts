@@ -9,6 +9,7 @@ import {
   type Estado,
   type Meta,
 } from './contrato.ts';
+import { RUTAS, type Fichero } from './rutas.ts';
 
 const OFICIAL = 'https://raw.githubusercontent.com/maarcoopg/collacion-publico/main/';
 const configurada = import.meta.env.VITE_DATOS_URL ?? OFICIAL;
@@ -35,10 +36,10 @@ export class ErrorDatos extends Error {
   }
 }
 
-async function bajar(fichero: string): Promise<string> {
+async function bajar(fichero: Fichero): Promise<string> {
   let r: Response;
   try {
-    r = await fetch(base() + fichero, { signal: AbortSignal.timeout(15_000), credentials: 'omit' });
+    r = await fetch(base() + RUTAS[fichero], { signal: AbortSignal.timeout(15_000), credentials: 'omit' });
     if (r.ok) return await r.text();
   } catch {
     throw new ErrorDatos('conexion', fichero);
