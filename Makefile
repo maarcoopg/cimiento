@@ -26,7 +26,7 @@ formato:
 	$(PY) -m ruff format .
 
 test:
-	$(PY) -m pytest
+	$(PY) -m pytest -n auto
 
 captura:
 	$(PY) -m cimiento capturar --datos $(DATOS)

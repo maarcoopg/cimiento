@@ -3,7 +3,7 @@
 services:
   test:
     build: .
-    entrypoint: ["python", "-m", "pytest", "-p", "no:cacheprovider"]
+    entrypoint: ["python", "-m", "pytest", "-p", "no:cacheprovider", "-n", "auto"]
     command: []
     network_mode: none
   captura:

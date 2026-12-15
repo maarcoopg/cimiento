@@ -27,7 +27,7 @@ Este repositorio no contiene datos. Los datos viven en un repositorio privado ap
 python -m venv .venv
 .venv/bin/python -m pip install -e ".[dev,modelado]"     # Windows: .venv\Scripts\python.exe
 .venv/bin/python -m pre_commit install
-.venv/bin/python -m pytest                      # datos sintéticos, sin red
+.venv/bin/python -m pytest -n auto              # datos sintéticos, sin red
 .venv/bin/python -m cimiento perfilar --informe perfil.json   # descarga ~333 MB y perfila
 .venv/bin/python -m cimiento capturar --datos ../cimiento-datos  # captura real en un repo git de datos
 ```
