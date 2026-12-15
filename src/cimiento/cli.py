@@ -1,0 +1,66 @@
+"""Línea de órdenes: `python -m cimiento <orden>`."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+import duckdb
+
+from cimiento import contrato as contrato_mod
+from cimiento import fuente
+from cimiento.perfil import perfilar
+
+
+def orden_perfilar(args: argparse.Namespace) -> int:
+    """Perfil agregado de la fuente (F0). Solo recuentos: nunca filas ni códigos."""
+    contrato = contrato_mod.cargar_contrato()
+    tmpdir = None
+    try:
+        if args.local:
+            crudo, meta = args.local, {"url": None, "sha256": fuente.sha256_fichero(args.local)}
+        else:
+            tmpdir = Path(tempfile.mkdtemp(prefix="openrta_"))
+            crudo = tmpdir / "openrta.json"
+            meta = fuente.descargar(contrato["source"]["url"], crudo)
+        con = duckdb.connect()
+        fuente.cargar_json(con, crudo)
+        columnas = contrato_mod.comprobar_columnas(contrato_mod.columnas_fuente(con), contrato)
+        informe = {"descarga": meta, "contrato": columnas}
+        if columnas["faltan_requeridas"]:
+            print(json.dumps(columnas, ensure_ascii=False, indent=2))
+            print("Faltan columnas requeridas por el contrato: fallo duro.", file=sys.stderr)
+            return 1
+        informe["perfil"] = perfilar(con, contrato)
+        con.close()
+        texto = json.dumps(informe, ensure_ascii=False, indent=2, default=str)
+        if args.informe:
+            args.informe.write_text(texto, encoding="utf-8", newline="\n")
+        else:
+            sys.stdout.reconfigure(encoding="utf-8")
+            print(texto)
+    finally:
+        if tmpdir and not args.conservar_crudo:
+            shutil.rmtree(tmpdir, ignore_errors=True)
+    return 0
+
+
+def construir_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(prog="cimiento", description=__doc__)
+    sub = ap.add_subparsers(dest="orden", required=True)
+
+    p = sub.add_parser("perfilar", help="perfil agregado de la fuente (sin filas ni identificadores)")
+    p.add_argument("--local", type=Path, help="JSON ya descargado (no hace petición HTTP)")
+    p.add_argument("--informe", type=Path, help="escribe el perfil en este JSON")
+    p.add_argument("--conservar-crudo", action="store_true", help="no borrar el fichero descargado")
+    p.set_defaults(func=orden_perfilar)
+    return ap
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = construir_parser().parse_args(argv)
+    return args.func(args)

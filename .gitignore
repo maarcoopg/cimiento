@@ -1,6 +1,15 @@
+# Documentación interna: nunca se sube.
 _interno/
+# Entorno y secretos.
 .env
-__pycache__/
 .venv/
+__pycache__/
+.ruff_cache/
+.pytest_cache/
+*.egg-info/
+# Datos: viven en el repo privado de datos, nunca aquí.
 data/
+datos/
 *.duckdb
+*.parquet
+*.jsonl

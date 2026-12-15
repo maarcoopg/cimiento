@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools==80.9.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cimiento"
+version = "0.1.0"
+description = "Captura diaria con detección de cambios del Registro de Turismo de Andalucía (OpenRTA), provincia de Sevilla."
+readme = "README.md"
+requires-python = ">=3.12"
+# Versiones fijadas: la captura debe ser reproducible (PLAN §3.2).
+dependencies = [
+    "duckdb==2.0.1",
+    "pyarrow==26.0.1",
+    "pyyaml==6.0.5",
+    "requests==2.34.2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==9.2.0",
+    "ruff==0.17.7",
+    "pre-commit==4.7.0",
+]
+
+[project.scripts]
+cimiento = "cimiento.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+cimiento = ["py.typed"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+src = ["src", "tests", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "RUF", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+pythonpath = ["src"]
