@@ -4,6 +4,7 @@ Los ficheros los escribe el propio código de captura (con una fuente falsa), as
 cuarentenas y registro de ejecuciones tienen el formato real. Ningún código ni dato es real.
 
 Uso: python -m tests.sinteticos <directorio>
+     python -m tests.sinteticos --oro <directorio>   (cuatro meses, para la capa oro)
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ import datetime as dt
 import sys
 from pathlib import Path
 
-from cimiento import fuente
+from cimiento import cartografia, fuente
 from cimiento.almacen import Almacen
 from cimiento.captura import capturar, cargar_config
 from tests.conftest import escribir_json, fila
@@ -104,7 +105,13 @@ def filas_del_dia(n: int, **plazas: int) -> list[dict]:
 
 
 def ejecutar_dia(datos: Path, n: int, hora: int, filas: list[dict] | None, barrios: dict | None = None) -> dict:
-    """Una ejecución de la captura el día `n`; sin filas, la descarga falla."""
+    """Una ejecución de la captura el día `n` de enero; sin filas, la descarga falla."""
+    return ejecutar_fecha(datos, dia(n), hora, filas, barrios)
+
+
+def ejecutar_fecha(
+    datos: Path, fecha: dt.date, hora: int, filas: list[dict] | None, barrios: dict | None = None
+) -> dict:
     config = cargar_config()
     # Con una veintena de filas, los umbrales reales pondrían todo en cuarentena.
     config["cobertura"] |= {"total_desviacion_max": 0.5}
@@ -116,7 +123,7 @@ def ejecutar_dia(datos: Path, n: int, hora: int, filas: list[dict] | None, barri
         escribir_json(destino, filas)
         return {"sha256": fuente.sha256_fichero(destino), "bytes_recibidos": destino.stat().st_size}
 
-    ahora = dt.datetime(2026, 1, n, hora, tzinfo=dt.UTC)
+    ahora = dt.datetime.combine(fecha, dt.time(hora), tzinfo=dt.UTC)
     return capturar(datos, config=config, descargador=descargador, consultas=dict, ahora=ahora)
 
 
@@ -167,11 +174,82 @@ def sustituir(datos: Path, n: int, rev: int) -> None:
     )
 
 
+# ---- historia de cuatro meses para la capa oro -------------------------------------------------
+
+# Viviendas iniciales por barrio. Los puntos salen de la cartografía pública: no son alojamientos.
+BARRIOS_ORO = {
+    "01-santa-cruz": 50,
+    "06-triana-este": 30,
+    "03-nervion": 12,
+    "01-feria": 9,
+    "08-la-corza": 6,  # la menor de las que llegan a 5: supresión complementaria
+    "04-amate": 3,
+    "11-tablada": 1,
+    None: 2,  # sin coordenada
+}
+# (hasta qué número de vivienda, fecha de inscripción); la última es inverosímil, como en la fuente.
+INSCRIPCIONES_ORO = ((40, "20160520"), (101, "20190710"), (108, "20200115"), (112, "20200215"), (113, "24110101"))
+FECHAS_ORO = (
+    "2026-01-14",
+    "2026-01-15",
+    "2026-01-30",
+    "2026-03-02",
+    "2026-03-03",
+    "2026-03-04",
+    "2026-03-05",
+    "2026-04-01",
+    "2026-04-02",
+)
+
+
+def filas_oro(fecha: str) -> list[dict]:
+    """6 altas el 30/01, 5 el 02/03; 7 viviendas de Triana faltan desde el 02/03 y otra desde el 05/03."""
+    cart = cartografia.cargar(cargar_config()["barrios"])
+    puntos = {b: g.representative_point() for b, g in zip(cart.barrio_ids, cart.geometrias, strict=True)}
+    barrios = [b for b, n in BARRIOS_ORO.items() for _ in range(n)]
+    altas = ["01-santa-cruz"] * (6 * (fecha >= "2026-01-30") + 5 * (fecha >= "2026-03-02"))
+    ausentes = set(range(51, 58)) if fecha >= "2026-03-02" else set()
+    ausentes |= {58} if fecha >= "2026-03-05" else set()
+    res = []
+    for i, barrio in enumerate(barrios + altas, start=1):
+        if i in ausentes:
+            continue
+        f = fila(i, 6372, "SEVILLA", 46, "Vivienda de uso turístico")
+        f["registration_date"] = next(
+            (inscrita for tope, inscrita in INSCRIPCIONES_ORO if i <= tope), "20260120" if i <= 119 else "20260301"
+        )
+        f["tot_gen_places"] = 2 + i % 5
+        f["coord_x"], f["coord_y"] = (f"{puntos[barrio].x:.2f}", f"{puntos[barrio].y:.2f}") if barrio else (None, None)
+        f["srid"] = "25830" if barrio else None
+        res.append(f)
+    # Ni un hotel de la capital ni una vivienda de otro municipio cuentan.
+    res.append(fila(901, 6372, "SEVILLA", 3, "Hotel"))
+    res.append(fila(902, 6400, "DOS HERMANAS", 46, "Vivienda de uso turístico"))
+    return res
+
+
+def construir_oro(datos: Path, hasta: str = FECHAS_ORO[-1]) -> Path:
+    """Enero parcial, febrero sin ninguna observación válida, marzo completo y abril empezado."""
+    datos.mkdir(parents=True, exist_ok=True)
+    for fecha in sorted([*FECHAS_ORO, "2026-02-10"]):
+        if fecha > hasta:
+            break
+        fallida = fecha == "2026-02-10"
+        r = ejecutar_fecha(datos, dt.date.fromisoformat(fecha), 14, None if fallida else filas_oro(fecha))
+        if (r["estado"] == "error") != fallida or r["estado"] == "cuarentena":
+            raise RuntimeError(f"{fecha}: {r['estado']}: {r['motivos']}")
+    return datos
+
+
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        sys.exit("uso: python -m tests.sinteticos <directorio>")
-    destino = Path(sys.argv[1])
+    oro = sys.argv[1:2] == ["--oro"]
+    if len(sys.argv) != 2 + oro:
+        sys.exit("uso: python -m tests.sinteticos [--oro] <directorio>")
+    destino = Path(sys.argv[-1])
     if destino.exists() and any(destino.iterdir()):
         sys.exit("el directorio de destino ya existe y no está vacío")
+    if oro:
+        construir_oro(destino)
+        sys.exit(print(f"Repo de datos sintético: {len(FECHAS_ORO)} observaciones en cuatro meses."))
     construir(destino)
     print(f"Repo de datos sintético: {len(CASOS)} alojamientos, {len(OBSERVADOS)} observaciones válidas en 13 días.")

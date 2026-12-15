@@ -112,6 +112,18 @@ def orden_descargar_barrios(_args: argparse.Namespace) -> int:
     return 0
 
 
+def orden_exportar_oro(args: argparse.Namespace) -> int:
+    from cimiento import oro
+    from cimiento.errores import motivo
+
+    try:
+        _imprimir(oro.exportar(args.datos, args.salida))
+    except Exception as e:  # solo código y mensaje propios: el texto ajeno podría llevar filas o rutas
+        print(motivo(e), file=sys.stderr)
+        return 1
+    return 0
+
+
 def construir_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="cimiento", description=__doc__)
     sub = ap.add_subparsers(dest="orden", required=True)
@@ -145,6 +157,11 @@ def construir_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("descargar-barrios", help="descarga y valida la capa oficial de barrios (no la activa)")
     p.set_defaults(func=orden_descargar_barrios)
+
+    p = sub.add_parser("exportar-oro", help="construye la capa oro y exporta sus JSON publicables")
+    p.add_argument("--datos", type=Path, required=True, help="ruta del repositorio privado de datos (solo lectura)")
+    p.add_argument("--salida", type=Path, required=True, help="directorio de los JSON (solo para ellos)")
+    p.set_defaults(func=orden_exportar_oro)
     return ap
 
 

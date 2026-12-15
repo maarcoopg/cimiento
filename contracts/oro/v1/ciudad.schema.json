@@ -1,0 +1,314 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ciudad.json v1",
+  "description": "Viviendas de uso turístico de Sevilla capital por mes. Un valor que no está publicado no lleva el campo «valor».",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "esquema",
+    "meses",
+    "inscripciones_registrales"
+  ],
+  "properties": {
+    "esquema": {
+      "const": 1
+    },
+    "meses": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "mes",
+          "estado",
+          "fecha_observacion",
+          "dias_observados",
+          "dias_desconocidos",
+          "provisional",
+          "parcial",
+          "bajas_cerradas",
+          "viviendas",
+          "plazas",
+          "pct_con_barrio",
+          "altas_observadas",
+          "bajas_inferidas",
+          "ausentes_provisionales"
+        ],
+        "properties": {
+          "mes": {
+            "$ref": "#/$defs/mes"
+          },
+          "estado": {
+            "enum": [
+              "con_dato",
+              "sin_dato"
+            ]
+          },
+          "fecha_observacion": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/fecha"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dias_observados": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "dias_desconocidos": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "provisional": {
+            "type": "boolean"
+          },
+          "parcial": {
+            "type": "boolean"
+          },
+          "bajas_cerradas": {
+            "type": "boolean"
+          },
+          "viviendas": {
+            "$ref": "#/$defs/recuento"
+          },
+          "plazas": {
+            "$ref": "#/$defs/suma"
+          },
+          "pct_con_barrio": {
+            "$ref": "#/$defs/porcentaje"
+          },
+          "altas_observadas": {
+            "$ref": "#/$defs/movimiento"
+          },
+          "bajas_inferidas": {
+            "$ref": "#/$defs/movimiento"
+          },
+          "ausentes_provisionales": {
+            "$ref": "#/$defs/movimiento"
+          }
+        }
+      }
+    },
+    "inscripciones_registrales": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fecha_observacion",
+        "meses",
+        "sin_fecha_o_fuera_de_serie"
+      ],
+      "properties": {
+        "fecha_observacion": {
+          "$ref": "#/$defs/fecha"
+        },
+        "meses": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "mes",
+                  "estado",
+                  "valor"
+                ],
+                "properties": {
+                  "mes": {
+                    "$ref": "#/$defs/mes"
+                  },
+                  "estado": {
+                    "const": "publicado"
+                  },
+                  "valor": {
+                    "type": "integer",
+                    "minimum": 5
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "mes",
+                  "estado"
+                ],
+                "properties": {
+                  "mes": {
+                    "$ref": "#/$defs/mes"
+                  },
+                  "estado": {
+                    "const": "suprimido"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "sin_fecha_o_fuera_de_serie": {
+          "$ref": "#/$defs/recuento"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "mes": {
+      "type": "string",
+      "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+    },
+    "fecha": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "recuento": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "estado",
+            "valor"
+          ],
+          "properties": {
+            "estado": {
+              "const": "publicado"
+            },
+            "valor": {
+              "type": "integer",
+              "minimum": 5
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "estado"
+          ],
+          "properties": {
+            "estado": {
+              "enum": [
+                "suprimido",
+                "sin_dato"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "suma": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "estado",
+            "valor"
+          ],
+          "properties": {
+            "estado": {
+              "const": "publicado"
+            },
+            "valor": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "estado"
+          ],
+          "properties": {
+            "estado": {
+              "enum": [
+                "suprimido",
+                "sin_dato"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "porcentaje": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "estado",
+            "valor"
+          ],
+          "properties": {
+            "estado": {
+              "const": "publicado"
+            },
+            "valor": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "estado"
+          ],
+          "properties": {
+            "estado": {
+              "enum": [
+                "suprimido",
+                "sin_dato"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "movimiento": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "estado",
+            "valor"
+          ],
+          "properties": {
+            "estado": {
+              "const": "publicado"
+            },
+            "valor": {
+              "type": "integer",
+              "minimum": 5
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "estado"
+          ],
+          "properties": {
+            "estado": {
+              "enum": [
+                "suprimido",
+                "sin_dato",
+                "no_aplica"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}
