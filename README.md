@@ -81,7 +81,7 @@ Para trabajar en el código o lanzar las pruebas: [`docs/desarrollo.md`](docs/de
 - Las bajas son inferidas, no trámites: dicen que la vivienda ya no aparece en el registro.
 - El registro recoge lo inscrito, no lo que se alquila de verdad.
 - La supresión impide conocer el valor exacto dentro de una edición. No impide acotarlo ni comparar ediciones ([detalle](docs/decisiones.md#qué-se-garantiza-y-qué-no)).
-- Un repositorio Git como almacén basta para este volumen y un solo lector, no para mucho más ([D2](docs/decisiones.md#d2-puerta-g1-almacenamiento-repositorio-git-privado-sin-nube-de-pago-15122026)).
+- Un repositorio Git como almacén basta para este volumen y un solo lector, no para mucho más ([D2](docs/decisiones.md#d2-puerta-g1-almacenamiento-repositorio-git-privado-15122026)).
 
 ## Licencias
 

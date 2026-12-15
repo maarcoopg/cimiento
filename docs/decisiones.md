@@ -5,7 +5,7 @@ Registro breve de decisiones (estilo ADR), en orden. Cada entrada conserva lo qu
 | | Decisión | Matizada en |
 |---|---|---|
 | [D1](#d1-fuente-en-json-no-csv-14122026) | Se lee el JSON de la fuente: el CSV oficial cambia de columnas a mitad de fichero |  |
-| [D2](#d2-puerta-g1-almacenamiento-repositorio-git-privado-sin-nube-de-pago-15122026) | Los datos viven en un repositorio Git privado, sin nube de pago | [D4](#d4-revisión-de-codex-sobre-f2-15122026), [D10](#d10-producción-publicación-cadencia-y-vigilancia-f7-15122026) |
+| [D2](#d2-puerta-g1-almacenamiento-repositorio-git-privado-15122026) | Los datos viven en un repositorio Git privado | [D4](#d4-revisión-de-codex-sobre-f2-15122026), [D10](#d10-producción-publicación-cadencia-y-vigilancia-f7-15122026) |
 | [D3](#d3-semántica-de-la-captura-diaria-15122026) | Capturas inmutables, días sin cambios, cuarentena y lista blanca de columnas | [D4](#d4-revisión-de-codex-sobre-f2-15122026), [D5](#d5-observación-efectiva-la-primera-aceptada-del-día-15122026), [D7](#d7-arreglos-de-las-pruebas-adversariales-de-f3-15122026) |
 | [D4](#d4-revisión-de-codex-sobre-f2-15122026) | Código fijado por commit, dependencias con hash y registros sin datos; por qué no se seudonimiza el código de registro | [D10](#d10-producción-publicación-cadencia-y-vigilancia-f7-15122026) |
 | [D5](#d5-observación-efectiva-la-primera-aceptada-del-día-15122026) | Cuenta la primera captura aceptada de cada día; corregirla deja rastro |  |
