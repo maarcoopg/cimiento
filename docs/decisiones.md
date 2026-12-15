@@ -49,3 +49,26 @@ Aplicado en la rama `f2-arreglos-codex`:
 - Solo vive en el repo privado de datos; nunca en registros, en el repo de código ni en lo publicable (hay pruebas que lo comprueban).
 - Es la identidad del SCD2 (PLAN §2.1): hace falta en claro para detectar reutilizaciones, contrastarlo con `id` y depurar casos con la fuente. Una seudonimización con clave añadiría un secreto que gestionar sin reducir el riesgo real.
 - Se revisará si algún día los datos de bronce salen del repo privado.
+
+## D5. Observación efectiva: la primera aceptada del día (15/12/2026)
+
+- **Contexto:** el plan (§2.1) dice que cuenta la primera revisión aceptada de cada fecha; el código de F2 usaba la última válida para la mediana de cobertura. Dos criterios distintos darían dos historias distintas.
+- **Decisión:** un solo criterio, el del plan, en `Almacen.observaciones_efectivas` y en el modelo dbt `observaciones` (un test comprueba que coinciden):
+  1. Cuenta la **primera aceptada** del día. Las candidatas son las revisiones válidas con manifiesto y las ejecuciones `sin_cambios`, que equivalen a la captura que citan en `igual_a`. Se ordenan por el momento de aceptación; una cuarentena liberada se acepta cuando se libera, no cuando se descargó.
+  2. Una revisión posterior solo la reemplaza con una **sustitución explícita**: una línea en `ops/pipeline_runs.jsonl` con `tipo: supersede`, `estado: ok`, `capture_date`, `rev`, `inicio_utc` y `motivos`. Si hay varias para una fecha, manda la más reciente. Si apunta a una revisión que no es válida, el build falla.
+  3. Cuarentena, error o ausencia de ejecución: día **desconocido**. No es presencia ni ausencia, y queda en `dias_captura` con su motivo.
+- **Por qué la primera:** relanzar la captura a mano no puede reescribir un día ya modelado (ni sus versiones, claves y eventos). Con «la última», el resultado dependería de cuántas veces se ejecutó. Corregir un día es posible, pero deja rastro.
+- **Consecuencias:** la mediana de cobertura de la captura también usa la primera del día. Todavía no hay orden de consola para registrar una sustitución: se añade la línea a mano en el repo de datos.
+
+## D6. Capa plata: SCD2 con dbt-duckdb (15/12/2026)
+
+- **Reconstrucción completa, sin `dbt snapshot`:** las versiones salen de huecos e islas sobre todas las observaciones válidas. Borrar la base y regenerarla da las mismas filas y claves. La salida es un fichero DuckDB privado y desechable; la historia está en el bronce.
+- **Claves:** SHA-256 de (`registration_code`, `generacion`, `desde`). No cambian al añadir días. Sí pueden cambiar si se libera una cuarentena antigua o se sustituye una revisión, porque entonces cambia la historia.
+- **Bajas inferidas:** `n_ausencias = 3` y `gracia = 2`, variables de dbt. Se exige `n_ausencias = gracia + 1`; con otro valor habría ausencias sin estado definido. `hasta` es la primera ausencia válida, así que una versión abierta se cierra con fecha anterior al confirmarse la baja; los eventos guardan `fecha` y `fecha_deteccion`.
+- **Ausencia transitoria con cambio:** si el alojamiento vuelve dentro de la gracia con otros atributos, la versión anterior termina el día en que vuelve, no el día en que faltó. Dentro de una generación los intervalos son contiguos, y las ausencias se cuentan aparte.
+- **Atributos versionados:** los del plan, comparados por identificador y no por etiqueta. Se añaden `object_type_id` (lo que el plan llama «modalidad» al hablar de cobertura) y `group_id` (completa o por habitaciones), porque `rental_type_ind` viene vacío en las viviendas de uso turístico de Sevilla.
+- **Identidad:** solo una reaparición tras baja inferida con otra fecha de inscripción, provincia o municipio se marca `identidad_ambigua`. Si la fecha de inscripción o el `id` cambian sin baja de por medio, no se abre generación: un test avisa.
+- **Barrio:** `barrio_id` y `version_cartografia` existen en el contrato, nulos hasta F5.
+- **Privacidad:** los tests de dbt solo informan de recuentos. No se usan claves primarias en la base, porque el error de DuckDB escribe el valor duplicado en el registro. `dbt show` y `--store-failures` sí mostrarían o guardarían filas: no se usan en CI ni en producción.
+- **Dependencias:** dbt Core 1.12 y dbt-duckdb en el extra `modelado`, dentro de `requirements/dev.lock`. `captura.lock` no cambia. Sin paquetes de dbt externos ni telemetría.
+- **Pendiente:** la frescura de la fuente (36 h, PLAN §3.3) se mide en F7 con la vigilancia; en CI los datos sintéticos tienen fechas fijas.
