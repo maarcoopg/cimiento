@@ -1,6 +1,6 @@
 # Operación
 
-Guía para quien mantiene la tubería. El porqué de cada decisión está en `docs/decisiones.md` (D10).
+Guía para quien mantiene la tubería. El porqué de cada decisión está en [`decisiones.md`](decisiones.md) (D10).
 
 ## Qué se ejecuta y dónde
 
@@ -14,7 +14,7 @@ Lo publicado está en `maarcoopg/cimiento-publico`: `estado.json` (diario) y `or
 
 Registros, en `ops/` del repo privado: `pipeline_runs.jsonl` (ejecuciones), `calidad.jsonl` (un resumen por `dbt build`, con los nombres de los tests que fallan) y `ediciones.jsonl` (ediciones del oro).
 
-Las órdenes de esta guía se lanzan desde el repo de código, en el commit de `codigo.ref` y con el entorno instalado (`README.md`), sobre un clon **actualizado** del repo de datos. Si el workflow está en marcha no pasa nada grave: al subir, combina su cambio con el `main` que encuentre. Solo si ambos tocan lo mismo acaba en una rama de rescate (ver abajo).
+Las órdenes de esta guía se lanzan desde el repo de código, en el commit de `codigo.ref` y con el entorno instalado ([`desarrollo.md`](desarrollo.md)), sobre un clon **actualizado** del repo de datos. Si el workflow está en marcha no pasa nada grave: al subir, combina su cambio con el `main` que encuentre. Solo si ambos tocan lo mismo acaba en una rama de rescate (ver abajo).
 
 ## Revisión semanal (2 minutos)
 
