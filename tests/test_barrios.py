@@ -145,7 +145,7 @@ def test_solape_no_depende_del_orden():
     zonas = [("01-a", box(0, 0, 10, 10)), ("01-b", box(5, 0, 15, 10)), ("01-c", box(6, 0, 7, 10))]
     for orden in (zonas, zonas[::-1], [zonas[1], zonas[2], zonas[0]]):
         ids, geoms = zip(*orden, strict=True)
-        cart = cartografia.Cartografia("x", "x", ids, geoms)
+        cart = cartografia.Cartografia("x", "x", 1, ids, geoms)
         assert barrios.barrios_de_puntos(cart, [6.5, 12], [5, 5]) == (["01-a", "01-b"], 1)
 
 
@@ -390,3 +390,118 @@ def test_asignacion_alterada_bloquea_sin_mostrar_codigos(datos, carto1, tmp_path
     r = dbt(datos, tmp_path / "p2")
     assert r.returncode != 0 and "asignacion_completa" in fallidos(tmp_path / "p2")
     sin_codigos(r, tmp_path / "p2")
+
+
+# ---- varias cartografías (revisión de Codex del 15/12/2026) -----------------------------------
+
+
+def zona(x0: int, x1: int, franja: int):
+    return box(235000 + x0, 4142000 + 100 * franja, 235000 + x1, 4142100 + 100 * franja)
+
+
+def punto(x: int, franja: int) -> tuple[str, str]:
+    return f"{235000 + x},5", f"{4142050 + 100 * franja}.5"
+
+
+def versiones(salida: Path) -> dict[str, list[int]]:
+    """Día en que empieza cada versión de los casos (20, 21...)."""
+    sql = "select right(codigo, 2), day(desde) from dim_alojamiento_version where right(codigo, 2) >= '20' order by all"
+    res: dict[str, list[int]] = {}
+    for c, d in consulta(salida, sql):
+        res.setdefault(c, []).append(d)
+    return res
+
+
+def test_una_cartografia_nueva_no_reescribe_la_historia(datos, tmp_path, monkeypatch):
+    comunes = (("H", zona(0, 100, 3)), ("I", zona(200, 300, 3)))
+    c1 = crear_cartografia(
+        tmp_path / "c", ("A", zona(0, 100, 0)), ("B", zona(200, 300, 0)), ("C", zona(0, 200, 1)), *comunes
+    )
+    c2 = crear_cartografia(
+        tmp_path / "c",
+        ("X", zona(0, 300, 0)),
+        *(("C1", zona(0, 100, 1)), ("C2", zona(100, 200, 1))),
+        *(("E", zona(0, 100, 2)), ("F", zona(100, 200, 2))),
+        ("G", zona(300, 400, 0)),
+        *comunes,
+    )
+
+    def del_dia(n: int) -> list[dict]:
+        return filas(
+            # A, desconocido, B. Con la nueva no se mueve de X: la mudanza de A a B se mantiene.
+            hueco=punto({1: 10, 2: 150}.get(n, 250), 0),
+            dentro=punto(10 if n < 3 else 150, 1),  # C siempre; con la nueva, de C1 a C2
+            fuera=punto(10 if n < 3 else 150, 2),  # fuera de la antigua; con la nueva, de E a F
+            reparado=punto(10 if n < 4 else 250, 3),  # de H a I el día 4, con las dos cartografías
+            tardio=punto(10 if n < 6 else 350, 0),  # se muda cuando ya manda la nueva
+        )
+
+    original = barrios.calcular
+
+    def falla_el_4(bronce, *args):
+        if str(dia(4)) in str(bronce):
+            raise OSError
+        return original(bronce, *args)
+
+    for n in (1, 2, 3):
+        ejecutar_dia(datos, n, 14, del_dia(n), c1)
+    with monkeypatch.context() as m:
+        m.setattr(barrios, "calcular", falla_el_4)
+        ejecutar_dia(datos, 4, 14, [*del_dia(4), fila(19, 6400, "DOS HERMANAS", 3, "Hotel")], c1)
+        ejecutar_dia(datos, 5, 14, del_dia(5), c1)
+    poca = ("--vars", "{min_cobertura_barrio: 0.5}")
+    antes = construir_plata(datos, tmp_path / "antes", *poca)
+    esperado = {"20": [1, 3], "21": [1], "22": [1], "23": [1, 5], "24": [1]}
+    assert versiones(antes) == esperado
+
+    # La nueva repara el día 4 (donde no está la antigua) y se añade al resto. Solo se afina la fecha del
+    # caso reparado: una mudanza, no dos.
+    ejecutar_dia(datos, 6, 14, del_dia(6), c2)
+    despues = construir_plata(datos, tmp_path / "despues")
+    assert versiones(despues) == esperado | {"23": [1, 4], "24": [1, 6]}
+
+
+def test_el_orden_no_depende_de_la_hora_ni_del_hash(datos, tmp_path):
+    """Las dos cartografías se usan por primera vez en el mismo segundo y la nueva tiene el hash menor."""
+    c1 = crear_cartografia(tmp_path / "c", ("C", zona(0, 200, 0)))
+    c2 = next(
+        c
+        for i in range(99)
+        if (c := crear_cartografia(tmp_path / f"c{i}", (f"N{i}", zona(0, 100, 0)), ("M", zona(100, 200, 0))))["version"]
+        < c1["version"]
+    )
+    shutil.copytree(Path(c2["directorio"]) / c2["version"], tmp_path / "c" / c2["version"])
+    c2["directorio"] = c1["directorio"]
+    manifiesto = tmp_path / "c" / c2["version"] / "manifest.json"
+    m = json.loads(manifiesto.read_text(encoding="utf-8"))
+    manifiesto.write_text(json.dumps(m | {"orden_activacion": 2}), encoding="utf-8")
+
+    for n, x in ((1, 10), (2, 150)):
+        ejecutar_dia(datos, n, 14, filas(a=punto(x, 0)), c1)
+    shutil.rmtree(datos / "asignacion_barrio")
+    ahora = dt.datetime(2026, 1, 3, tzinfo=dt.UTC)
+    for c in (c1, c2):
+        assert asignar_barrios(datos, config=cargar_config() | {"barrios": c}, ahora=ahora)["estado"] == "ok"
+    assert versiones(construir_plata(datos, tmp_path / "p")) == {"20": [1]}
+
+    # Volver a la antigua no la añade a las capturas que ya tienen la nueva.
+    shutil.rmtree(datos / ruta_asignacion(str(dia(1)), 0, c1["version"]))
+    r = asignar_barrios(datos, config=cargar_config() | {"barrios": c1}, ahora=ahora)
+    assert r["estado"] == "sin_cambios" and r["barrios"]["sin_coordenadas_disponibles"] == 0
+
+    # Un orden repetido se rechaza al cargar la cartografía, y en dbt si llegara a guardarse.
+    manifiesto.write_text(json.dumps(m | {"orden_activacion": 1}), encoding="utf-8")
+    with pytest.raises(ErrorCaptura, match="mismo orden_activacion"):
+        cartografia.cargar(c1)
+    p = datos / ruta_asignacion(str(dia(2)), 0, c2["version"]) / "manifest.json"
+    p.write_text(json.dumps(json.loads(p.read_text(encoding="utf-8")) | {"orden_cartografia": 1}), encoding="utf-8")
+    assert dbt(datos, tmp_path / "p2").returncode != 0
+    assert "orden_cartografia_unico" in fallidos(tmp_path / "p2")
+
+
+def test_orden_distinto_del_ya_guardado_se_rechaza(datos, carto1):
+    ejecutar_dia(datos, 1, 14, filas(), carto1)
+    p = Path(carto1["directorio"]) / carto1["version"] / "manifest.json"
+    p.write_text(json.dumps(json.loads(p.read_text(encoding="utf-8")) | {"orden_activacion": 7}), encoding="utf-8")
+    r = ejecutar_dia(datos, 2, 14, filas(b=EN_B), carto1)
+    assert r["estado"] == "ok" and "E_CARTOGRAFIA: el orden de activación" in r["barrios"]["motivos"][0]
