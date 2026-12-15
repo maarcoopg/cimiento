@@ -14,10 +14,11 @@ cobertura:
 geo:
   rama: geo                        # rama huérfana del repo de datos, reconstruida en cada captura
   retener_dias: 90                 # caducidad por fecha de captura, aplicada en todas las ejecuciones
-  # Coordenadas: nulas (sin dato, no convertibles o no finitas) por encima de este % -> cuarentena.
-  # Referencia: 5,6 % de nulas en la provincia el 14/12/2026.
-  max_nulas_pct: 0.15
-  # Caja aproximada de Andalucía en EPSG:25830; fuera de ella solo se avisa con recuento.
+  # Coordenadas no usables (nulas, no convertibles, no finitas, fuera de rango o sin el SRID del
+  # contrato) por encima de este % -> cuarentena; por debajo solo se avisa con recuentos.
+  # Referencia del 14/12/2026: 764 nulas (todas sin SRID) + 24 fuera de rango de 13.701 = 5,8 %.
+  max_no_usables_pct: 0.15
+  # Caja aproximada de Andalucía en EPSG:25830 que define «fuera de rango».
   rango_x: [0, 650000]
   rango_y: [3980000, 4320000]
 

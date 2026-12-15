@@ -275,12 +275,6 @@ def test_srid_cambiado_en_toda_la_fuente(datos):
     assert r["estado"] == "cuarentena" and any("srid" in m for m in r["motivos"])
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="HALLAZGO: srid nulo en todas las filas pasa a bronce válido. El contrato admite nulos en srid y "
-    "validar_contrato solo compara los no nulos, así que perder el SRID de toda la fuente no se detecta "
-    "(validacion.py:80). Las coordenadas quedarían sin sistema de referencia declarado.",
-)
 def test_srid_perdido_en_toda_la_fuente(datos):
     filas = generar_filas()
     for f in filas:
@@ -341,12 +335,6 @@ def test_coordenadas_con_texto_pegado(datos):
     assert r["estado"] == "cuarentena"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="HALLAZGO: si TODAS las coordenadas están fuera de Andalucía (grados en vez de UTM, x/y "
-    "intercambiadas) la captura entra en bronce válida y su geo.parquet con coordenadas basura va a la rama geo; "
-    "solo hay un aviso (captura.py:198, fuera_rango solo avisa; documentado en config/captura.yml).",
-)
 @pytest.mark.parametrize(
     "x,y", [("-5,98", "37,38"), ("4142000,25", "235001,5"), ("0", "0"), ("-235001,5", "4142000,25")], ids=str
 )
@@ -356,3 +344,38 @@ def test_todas_las_coordenadas_fuera_de_rango(datos, x, y):
         f["coord_x"], f["coord_y"] = x, y
     r = malo(datos, filas)
     assert r["estado"] == "cuarentena"
+
+
+# ---- umbral de coordenadas no usables (nulas + fuera de rango + sin SRID) -------------------------
+
+INUTILIZAR = {
+    "nula": {"coord_x": None},
+    "no_convertible": {"coord_y": "abc"},
+    "no_finita": {"coord_x": "inf"},
+    "fuera_de_rango": {"coord_x": "-5,98", "coord_y": "37,38"},
+    "sin_srid": {"srid": None},
+}
+
+
+@pytest.mark.parametrize("motivo", [*sorted(INUTILIZAR), "mezcla"])
+@pytest.mark.parametrize("n,estado", [(29, "ok"), (30, "cuarentena")])
+def test_umbral_de_coordenadas_no_usables(datos, motivo, n, estado):
+    """198 filas y máximo del 15 %: 29 (14,6 %) pasan; 30 (15,2 %) no, sea cual sea el motivo."""
+    filas = generar_filas()
+    motivos = sorted(INUTILIZAR)
+    for i in range(n):
+        filas[i] |= INUTILIZAR[motivos[i % len(motivos)] if motivo == "mezcla" else motivo]
+    r = ejecutar(datos, filas, dia(0))
+    assert r["estado"] == estado, r["motivos"]
+    assert r["coordenadas"]["no_usables"] == n
+
+
+def test_sin_coordenadas_ni_srid_cuenta_una_vez(datos):
+    """Como en la fuente real: las filas sin coordenadas tampoco traen SRID."""
+    filas = generar_filas()
+    for f in filas[:20]:
+        f["coord_x"] = f["coord_y"] = f["srid"] = None
+    r = ejecutar(datos, filas, dia(0))
+    assert r["estado"] == "ok"
+    c = r["coordenadas"]
+    assert (c["nulas"], c["sin_srid"], c["fuera_rango"], c["no_usables"]) == (20, 0, 0, 20)

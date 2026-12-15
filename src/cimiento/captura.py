@@ -162,7 +162,11 @@ def sanear_metadatos(meta: dict, extra: dict, contrato: dict) -> tuple[dict, lis
 
 
 def construir_geo(con: duckdb.DuckDBPyConnection, contrato: dict, config_geo: dict) -> dict:
-    """Crea `bronce_geo` desde `src_prov` validando conversión, finitud y rango de coordenadas."""
+    """Crea `bronce_geo` desde `src_prov` y cuenta las coordenadas no usables.
+
+    No es usable la coordenada nula, no convertible, no finita, fuera de rango o sin el SRID esperado.
+    Si superan `max_no_usables_pct`, la captura va a cuarentena; por debajo solo se avisa.
+    """
     cols = contrato["geo_columns"]
     partes = []
     for c, spec in cols.items():
@@ -184,11 +188,17 @@ def construir_geo(con: duckdb.DuckDBPyConnection, contrato: dict, config_geo: di
                 from src_prov"""
         ).fetchone()
     (x0, x1), (y0, y1) = config_geo.get("rango_x", [0, 650000]), config_geo.get("rango_y", [3980000, 4320000])
-    total, nulas, fuera = con.execute(
-        f"""select count(*), count(*) filter (where coord_x is null or coord_y is null),
-                   count(*) filter (where coord_x is not null and coord_y is not null
-                                    and not (coord_x between {x0} and {x1} and coord_y between {y0} and {y1}))
-            from bronce_geo"""
+    srid = contrato["expected"]["srid"]
+    total, nulas, fuera, sin_srid, no_usables = con.execute(
+        f"""with marcas as (
+                select coord_x is null or coord_y is null as nula,
+                       not (coord_x between {x0} and {x1} and coord_y between {y0} and {y1}) as fuera,
+                       srid is distinct from '{srid}' as sin_srid
+                from bronce_geo)
+            select count(*), count(*) filter (where nula), count(*) filter (where not nula and fuera),
+                   count(*) filter (where not nula and sin_srid),
+                   count(*) filter (where nula or fuera or sin_srid)
+            from marcas"""
     ).fetchone()
     avisos, errores_ = [], []
     for c, (no_conv, no_fin) in conv.items():
@@ -198,13 +208,23 @@ def construir_geo(con: duckdb.DuckDBPyConnection, contrato: dict, config_geo: di
             avisos.append(f"geo: {no_fin} valores de {c} no finitos (quedan nulos)")
     if fuera:
         avisos.append(f"geo: {fuera} coordenadas fuera del rango aproximado de Andalucía")
-    pct = nulas / total if total else 0.0
-    if pct > config_geo.get("max_nulas_pct", 0.15):
-        errores_.append(f"geo: {pct:.1%} de filas sin coordenadas válidas (máximo {config_geo['max_nulas_pct']:.0%})")
+    if sin_srid:
+        avisos.append(f"geo: {sin_srid} coordenadas sin el sistema de referencia {srid}")
+    pct = no_usables / total if total else 0.0
+    maximo = config_geo.get("max_no_usables_pct", 0.15)
+    if pct > maximo:
+        errores_.append(f"geo: {pct:.1%} de filas sin coordenadas usables (máximo {maximo:.0%})")
     return {
         "avisos": avisos,
         "errores": errores_,
-        "detalle": {"filas": total, "nulas": nulas, "fuera_rango": fuera, "nulas_pct": round(pct, 4)},
+        "detalle": {
+            "filas": total,
+            "nulas": nulas,
+            "fuera_rango": fuera,
+            "sin_srid": sin_srid,
+            "no_usables": no_usables,
+            "no_usables_pct": round(pct, 4),
+        },
     }
 
 
