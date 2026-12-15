@@ -42,6 +42,15 @@ jobs:
           curl -sSfL "${BASE}/gitleaks_${VERSION}_checksums.txt" | grep " ${FICHERO}\$" | sha256sum -c -
           tar -xzf "${FICHERO}" gitleaks
           ./gitleaks git --redact --no-banner .
+      - name: actionlint (también el workflow del repo de datos)
+        run: |
+          VERSION=1.7.12
+          BASE="https://github.com/rhysd/actionlint/releases/download/v${VERSION}"
+          FICHERO="actionlint_${VERSION}_linux_amd64.tar.gz"
+          curl -sSfLO "${BASE}/${FICHERO}"
+          curl -sSfL "${BASE}/actionlint_${VERSION}_checksums.txt" | grep " ${FICHERO}\$" | sha256sum -c -
+          tar -xzf "${FICHERO}" actionlint
+          ./actionlint .github/workflows/*.yml datos-plantilla/.github/workflows/*.yml
       - name: Pruebas, adversariales incluidas (datos sintéticos, sin red, en paralelo)
         run: python -m pytest -p no:cacheprovider -n auto
       - name: dbt build (repo de datos sintético)
