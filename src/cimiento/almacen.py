@@ -4,7 +4,10 @@ Estructura:
     bronze/openrta/capture_date=YYYY-MM-DD/rev=NN/{openrta.parquet, manifest.json}
     quarantine/openrta/capture_date=YYYY-MM-DD/rev=NN/{openrta.parquet, manifest.json}
     asignacion_barrio/capture_date=YYYY-MM-DD/rev=NN/cartografia=<version>/{asignacion.parquet, manifest.json}
-    ops/pipeline_runs.jsonl
+    ops/pipeline_runs.jsonl         una línea por ejecución de la captura
+    ops/calidad.jsonl               resumen de cada `dbt build`
+    ops/ediciones.jsonl             ediciones del oro ya fijadas
+    ediciones/mes=YYYY-MM/rev=NN/{ciudad,barrios,meta}.json
     .staging/                       (ignorado por git: temporales y cerrojo)
 
 Reglas:
@@ -132,14 +135,21 @@ class Almacen:
         return self.captura(zona, mf.group(1), int(mr.group(1))) if mf and mr else None
 
     def leer_ejecuciones(self) -> list[dict]:
-        if not self.runs.is_file():
+        return self.leer_ops(self.runs.name)
+
+    def leer_ops(self, nombre: str) -> list[dict]:
+        """Registros de `ops/<nombre>`, en orden. Las líneas ilegibles se saltan."""
+        ruta = self.runs.parent / nombre
+        if not ruta.is_file():
             return []
         res = []
-        for linea in self.runs.read_text(encoding="utf-8").splitlines():
+        for linea in ruta.read_text(encoding="utf-8").splitlines():
             try:
-                res.append(json.loads(linea))
+                registro = json.loads(linea)
             except json.JSONDecodeError:
                 continue
+            if isinstance(registro, dict):
+                res.append(registro)
         return res
 
     def observaciones_efectivas(self, n: int) -> list[Captura]:
@@ -243,7 +253,11 @@ class Almacen:
         os.replace(tmp, destino / MANIFIESTO)
 
     def registrar_ejecucion(self, registro: dict) -> None:
-        self.runs.parent.mkdir(parents=True, exist_ok=True)
+        self.anotar_ops(self.runs.name, registro)
+
+    def anotar_ops(self, nombre: str, registro: dict) -> None:
+        ruta = self.runs.parent / nombre
+        ruta.parent.mkdir(parents=True, exist_ok=True)
         linea = json.dumps(registro, ensure_ascii=False, sort_keys=True)
-        with open(self.runs, "a", encoding="utf-8", newline="\n") as f:
+        with open(ruta, "a", encoding="utf-8", newline="\n") as f:
             f.write(linea + "\n")

@@ -553,7 +553,51 @@ def registrar(alm: Almacen, registro: dict) -> dict:
     return json.loads(json.dumps(registro, ensure_ascii=False, sort_keys=True))
 
 
-# ---- liberación de cuarentenas ------------------------------------------------------------
+def registrar_interrupcion(datos: Path, *, ahora: dt.datetime | None = None) -> dict:
+    """Línea de error para una captura que murió sin dejar la suya (tiempo agotado, memoria)."""
+    ahora = ahora or dt.datetime.now(dt.UTC)
+    registro = {
+        "run_id": f"{ahora.strftime('%Y%m%dT%H%M%SZ')}-{secrets.token_hex(3)}",
+        "tipo": "captura",
+        "inicio_utc": ahora.isoformat(timespec="seconds"),
+        "capture_date": ahora.strftime("%Y-%m-%d"),
+        "estado": "error",
+        "motivos": ["E_INTERRUMPIDA: la captura terminó sin dejar registro"],
+        "avisos": [],
+        "versiones": _versiones(contrato_mod.cargar_contrato()),
+    }
+    return registrar(Almacen(datos), registro)
+
+
+# ---- decisiones humanas: liberar cuarentenas y sustituir revisiones ---------------------------
+
+
+def comprobar_motivo(motivo: str | None) -> str:
+    motivo = (motivo or "").strip()
+    if not 3 <= len(motivo) <= 300 or privacidad.problemas_texto(motivo):
+        raise ErrorCaptura("E_MOTIVO", "el motivo debe tener 3-300 caracteres y ningún dato sensible")
+    return motivo
+
+
+def sustituir_revision(datos: Path, fecha: str, rev: int, motivo: str, *, ahora: dt.datetime | None = None) -> dict:
+    """Hace que cuente otra revisión válida de un día (D5). Solo añade una línea `supersede` a ops/."""
+    motivo = comprobar_motivo(motivo)
+    ahora = ahora or dt.datetime.now(dt.UTC)
+    alm = Almacen(datos)
+    alm.preparar()
+    with alm.cerrojo():
+        if alm.captura("bronze", fecha, rev) is None:
+            raise ErrorCaptura("E_NO_EXISTE", f"no hay ninguna revisión válida {rev} en esa fecha")
+        registro = {
+            "run_id": f"sustituir-{ahora.strftime('%Y%m%dT%H%M%SZ')}-{secrets.token_hex(3)}",
+            "tipo": "supersede",
+            "estado": "ok",
+            "capture_date": fecha,
+            "rev": rev,
+            "inicio_utc": ahora.isoformat(timespec="seconds"),
+            "motivos": [motivo],
+        }
+        return registrar(alm, registro)
 
 
 def liberar_cuarentena(
@@ -566,9 +610,7 @@ def liberar_cuarentena(
     """
     config = config or cargar_config()
     ahora = ahora or dt.datetime.now(dt.UTC)
-    motivo = (motivo or "").strip()
-    if not 3 <= len(motivo) <= 300 or privacidad.problemas_texto(motivo):
-        raise ErrorCaptura("E_MOTIVO", "el motivo debe tener 3-300 caracteres y ningún dato sensible")
+    motivo = comprobar_motivo(motivo)
     alm = Almacen(datos)
     alm.preparar()
     registro: dict = {

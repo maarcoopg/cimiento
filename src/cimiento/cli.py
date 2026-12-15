@@ -7,6 +7,7 @@ import json
 import shutil
 import sys
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 
 import duckdb
@@ -126,14 +127,60 @@ def orden_exportar_oro(args: argparse.Namespace) -> int:
 
 def orden_comprobar_oro(args: argparse.Namespace) -> int:
     from cimiento import oro
+
+    return _ejecutar(lambda: oro.comprobar(args.salida))
+
+
+def _ejecutar(accion: Callable[[], dict | None]) -> int:
+    """Imprime el resultado; de un error, solo código y mensaje propios."""
     from cimiento.errores import motivo
 
     try:
-        oro.comprobar(args.salida)
+        resultado = accion()
     except Exception as e:
         print(motivo(e), file=sys.stderr)
         return 1
+    if resultado is not None:
+        _imprimir(resultado)
     return 0
+
+
+def orden_sustituir(args: argparse.Namespace) -> int:
+    from cimiento.captura import sustituir_revision
+
+    return _ejecutar(lambda: sustituir_revision(args.datos, args.fecha, args.rev, args.motivo))
+
+
+def orden_interrupcion(args: argparse.Namespace) -> int:
+    from cimiento.captura import registrar_interrupcion
+
+    return _ejecutar(lambda: registrar_interrupcion(args.datos))
+
+
+def orden_modelar(args: argparse.Namespace) -> int:
+    from cimiento.calidad import modelar
+
+    registro = modelar(args.datos)
+    _imprimir(registro)
+    return SALIDA.get(registro["estado"], 1)
+
+
+def orden_edicion(args: argparse.Namespace) -> int:
+    from cimiento import ediciones
+
+    return _ejecutar(lambda: ediciones.generar(args.datos, rehacer=args.rehacer, motivo=args.motivo))
+
+
+def orden_preparar(args: argparse.Namespace) -> int:
+    from cimiento import publicacion
+
+    return _ejecutar(lambda: publicacion.preparar(args.datos, args.destino))
+
+
+def orden_comprobar_publicacion(args: argparse.Namespace) -> int:
+    from cimiento import publicacion
+
+    return _ejecutar(lambda: publicacion.comprobar(args.destino))
 
 
 def construir_parser() -> argparse.ArgumentParser:
@@ -178,6 +225,36 @@ def construir_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("comprobar-oro", help="falla si los JSON exportados faltan o no son de la misma edición")
     p.add_argument("--salida", type=Path, required=True, help="directorio de los JSON")
     p.set_defaults(func=orden_comprobar_oro)
+
+    datos = argparse.ArgumentParser(add_help=False)
+    datos.add_argument("--datos", type=Path, required=True, help="ruta del repositorio privado de datos")
+
+    p = sub.add_parser(
+        "sustituir-revision", parents=[datos], help="hace que cuente otra revisión válida de un día (D5)"
+    )
+    p.add_argument("--fecha", required=True, help="capture_date del día que se corrige (AAAA-MM-DD)")
+    p.add_argument("--rev", type=int, required=True, help="revisión válida que pasa a contar")
+    p.add_argument("--motivo", required=True, help="por qué se sustituye (queda registrado)")
+    p.set_defaults(func=orden_sustituir)
+
+    p = sub.add_parser("registrar-interrupcion", parents=[datos], help="anota una captura que murió sin dejar registro")
+    p.set_defaults(func=orden_interrupcion)
+
+    p = sub.add_parser("modelar", parents=[datos], help="dbt build completo; guarda solo el resumen de calidad")
+    p.set_defaults(func=orden_modelar)
+
+    p = sub.add_parser("edicion", parents=[datos], help="genera la edición del oro si la cadencia lo permite (D10)")
+    p.add_argument("--rehacer", action="store_true", help="vuelve a generar la edición vigente; exige --motivo")
+    p.add_argument("--motivo", help="por qué se rehace (queda registrado)")
+    p.set_defaults(func=orden_edicion)
+
+    p = sub.add_parser("preparar-publicacion", parents=[datos], help="escribe estado.json y la edición vigente del oro")
+    p.add_argument("--destino", type=Path, required=True, help="clon del repositorio público")
+    p.set_defaults(func=orden_preparar)
+
+    p = sub.add_parser("comprobar-publicacion", help="última comprobación de lo que se va a subir")
+    p.add_argument("--destino", type=Path, required=True, help="clon del repositorio público")
+    p.set_defaults(func=orden_comprobar_publicacion)
     return ap
 
 
