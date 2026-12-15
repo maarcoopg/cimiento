@@ -20,7 +20,7 @@ function base(): string {
   if (!EJEMPLO) return configurada;
   const pedido = new URLSearchParams(location.search).get('caso');
   if (pedido) sessionStorage.setItem('caso', pedido);
-  return `${configurada}${sessionStorage.getItem('caso') ?? 'lanzamiento'}/`;
+  return `${configurada}${sessionStorage.getItem('caso') ?? import.meta.env.VITE_CASO ?? 'lanzamiento'}/`;
 }
 
 export type Motivo = 'conexion' | 'ausente' | 'invalido' | 'mezclado';

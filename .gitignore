@@ -3,6 +3,7 @@ _interno/
 # Entorno y secretos.
 .env
 .venv/
+.demo/
 __pycache__/
 .ruff_cache/
 .pytest_cache/

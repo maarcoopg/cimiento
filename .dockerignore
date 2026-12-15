@@ -1,5 +1,6 @@
 .git
 .venv
+.demo
 _interno
 **/__pycache__
 .ruff_cache

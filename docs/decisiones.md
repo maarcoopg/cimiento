@@ -1,6 +1,19 @@
 # Decisiones de arquitectura
 
-Registro breve de decisiones (estilo ADR). Cada entrada: contexto, decisión, consecuencias.
+Registro breve de decisiones (estilo ADR), en orden. Cada entrada conserva lo que se decidió en su fecha; si otra posterior la cambia, se indica. «El plan» (o `PLAN §…`) es un documento interno que no está en este repositorio, y F0-F9 son sus fases.
+
+| | Decisión | Matizada en |
+|---|---|---|
+| [D1](#d1-fuente-en-json-no-csv-14122026) | Se lee el JSON de la fuente: el CSV oficial cambia de columnas a mitad de fichero |  |
+| [D2](#d2-puerta-g1-almacenamiento-repositorio-git-privado-sin-nube-de-pago-15122026) | Los datos viven en un repositorio Git privado, sin nube de pago | [D4](#d4-revisión-de-codex-sobre-f2-15122026), [D10](#d10-producción-publicación-cadencia-y-vigilancia-f7-15122026) |
+| [D3](#d3-semántica-de-la-captura-diaria-15122026) | Capturas inmutables, días sin cambios, cuarentena y lista blanca de columnas | [D4](#d4-revisión-de-codex-sobre-f2-15122026), [D5](#d5-observación-efectiva-la-primera-aceptada-del-día-15122026), [D7](#d7-arreglos-de-las-pruebas-adversariales-de-f3-15122026) |
+| [D4](#d4-revisión-de-codex-sobre-f2-15122026) | Código fijado por commit, dependencias con hash y registros sin datos; por qué no se seudonimiza el código de registro | [D10](#d10-producción-publicación-cadencia-y-vigilancia-f7-15122026) |
+| [D5](#d5-observación-efectiva-la-primera-aceptada-del-día-15122026) | Cuenta la primera captura aceptada de cada día; corregirla deja rastro |  |
+| [D6](#d6-capa-plata-scd2-con-dbt-duckdb-15122026) | Historia de versiones reconstruible, sin `dbt snapshot`, y baja inferida tras 3 ausencias | [D8](#d8-barrio-de-cada-alojamiento-sin-guardar-su-ubicación-f5-15122026) |
+| [D7](#d7-arreglos-de-las-pruebas-adversariales-de-f3-15122026) | Redirecciones acotadas, coordenadas no usables y un solo criterio para normalizar códigos |  |
+| [D8](#d8-barrio-de-cada-alojamiento-sin-guardar-su-ubicación-f5-15122026) | Se guarda el barrio de cada alojamiento, nunca su ubicación |  |
+| [D9](#d9-capa-oro-publicable-con-supresión-estadística-f6-15122026) | Agregados con supresión, y un ataque automático que impide exportar si despeja algo | [D10](#d10-producción-publicación-cadencia-y-vigilancia-f7-15122026) |
+| [D10](#d10-producción-publicación-cadencia-y-vigilancia-f7-15122026) | Captura y modelado separados, una edición al mes y vigilancia fuera de la tubería |  |
 
 ## D1. Fuente en JSON, no CSV (14/12/2026)
 
@@ -12,23 +25,23 @@ Registro breve de decisiones (estilo ADR). Cada entrada: contexto, decisión, co
 
 - **Contexto:** el plan preveía Azure Blob tras un spike, con la alternativa de un repositorio Git privado de datos. El volumen medido en F0 es mínimo: ~130 KB/día de bronce y ~160 KB/día de coordenadas.
 - **Decisión:** opción B, coste 0 €, sin tarjeta ni cuenta en la nube.
-  - Dos repositorios: `cimiento` (público: código, contratos, documentación, CI) y `cimiento-datos` (privado: datos).
-  - La captura diaria es un workflow programado **dentro del repo privado de datos**: descarga el código público (rama `main`), ejecuta `python -m cimiento capturar` y hace commit a sí mismo con el `GITHUB_TOKEN` del propio workflow (`contents: write`). No hay secretos que gestionar.
-  - Coordenadas (bronce-geo, retención de 90 días): en una rama huérfana `geo` que cada ejecución reconstruye como un único commit con las últimas 90 capturas y sube con `--force`. Así no quedan en el historial de la rama principal, que no se puede podar sin reescribirlo.
+  - Dos repositorios: `cimiento` (público: código, contratos, documentación, CI) y `cimiento-datos` (privado: datos). D10 añade un tercero, `cimiento-publico`, solo con lo publicable.
+  - La captura diaria es un workflow programado **dentro del repo privado de datos**: descarga el código público (el commit revisado que fija `codigo.ref`, D4), ejecuta `python -m cimiento capturar` y hace commit a sí mismo con el `GITHUB_TOKEN` del propio workflow (`contents: write`). La captura no necesita secretos; publicar necesita uno, una clave de despliegue (D10).
+  - Coordenadas (bronce-geo, retención de 90 días): en una rama huérfana `geo` que cada ejecución reconstruye como un único commit con las capturas de los últimos 90 días y sube con `--force-with-lease` (D4). Así no quedan en el historial de la rama principal, que no se puede podar sin reescribirlo.
 - **Por qué:** con menos de 1 MB/día un repo privado aguanta años por debajo de los límites prácticos de GitHub; el coste es cero y no depende de una cuenta de nube ni de credenciales de larga duración. El historial Git da, además, trazabilidad de cada captura.
 - **Limitaciones declaradas:**
   - Al reescribir la rama `geo`, los commits anteriores quedan inalcanzables, pero GitHub los purga a su ritmo (no inmediatamente) y pueden seguir siendo accesibles por su hash durante un tiempo. La retención de 90 días es, por tanto, «como mínimo 90 días, eliminación efectiva cuando GitHub recoja la basura». Para un borrado inmediato habría que contactar con el soporte de GitHub o recrear el repositorio.
   - Un repositorio Git no es un almacén de objetos: sin consultas remotas ni control de acceso fino. Basta para este volumen y este número de lectores (uno).
-  - Las Actions en repos privados consumen minutos de la cuota gratuita (2.000 min/mes en el plan gratuito); la captura usa unos pocos minutos al día.
+  - Las Actions en repos privados consumen minutos de la cuota gratuita (2.000 min/mes en el plan gratuito); la tubería entera gasta unos 330-420 al mes ([`operacion.md`](operacion.md#consumo-de-actions)).
 - **Ampliación:** Azure Blob (ADLS Gen2) con OIDC desde Actions sigue siendo el destino natural si el volumen o los lectores crecen. El almacenamiento queda aislado en un módulo propio (`cimiento.almacen`, F2), de modo que el cambio no afecta a la lógica de validación.
 
 ## D3. Semántica de la captura diaria (15/12/2026)
 
 - **Revisiones inmutables:** cada ejecución que produce datos crea `rev=NN` nueva en su `capture_date` (numeración común a bronce y cuarentena); nunca se sobrescribe. Una captura solo existe cuando tiene `manifest.json`, que se escribe lo último; si falla esa escritura, el directorio vuelve a `.staging/` y la siguiente ejecución aparta cualquier revisión sin manifiesto.
-- **Sin cambios:** si el sha256 del JSON descargado coincide con el de la última captura válida (o con una cuarentena posterior), se registra `sin_cambios` en `ops/pipeline_runs.jsonl` y no se crea revisión. Para el modelado, un día `sin_cambios` es una observación válida idéntica a la anterior.
+- **Sin cambios:** si el sha256 del JSON descargado y la versión de las reglas (`version_proceso`, D9) coinciden con los de la última captura válida, se registra `sin_cambios` en `ops/pipeline_runs.jsonl` y no se crea revisión. Si coinciden con una cuarentena posterior, el día sigue en cuarentena (D4). Para el modelado, un día `sin_cambios` es una observación válida idéntica a la anterior.
 - **Cuarentena:** fallo de contrato (columnas o tipos de la lista blanca, conversiones fallidas, nulos no admitidos, `registration_code` duplicado tras `upper()`, `srid` inesperado) o de cobertura (celda municipio x `object_type_id` con mediana ≥ 30 que cae > 10 % o sube > 15 %, total fuera de ±5 %, celda desaparecida). Umbrales en `config/captura.yml`.
   - Desviación respecto al plan: una celda desaparecida solo cuenta si su mediana era ≥ 5; con celdas de 1-2 establecimientos, el cierre de uno pondría la captura en cuarentena cada pocos días.
-  - Pendiente: la liberación de cuarentenas (manual o automática al confirmarse el nivel en dos capturas, PLAN §3.1.5). Hasta entonces, un cambio real y brusco dejaría las capturas siguientes en cuarentena hasta revisarlo a mano.
+  - La liberación es manual y deja rastro: `liberar-cuarentena` (D4). La automática del plan, al confirmarse el nivel en dos capturas, no se ha hecho: tras un cambio real y brusco, las capturas siguientes quedan en cuarentena hasta que alguien lo revisa.
 - **Privacidad:** si el Parquet del bronce contiene columnas fuera de la lista blanca o valores con forma de correo o teléfono, la ejecución falla sin guardar nada. El registro de ejecución se revisa antes de escribirse (sin correos, teléfonos, códigos de registro ni coordenadas); si algo se cuela, se sustituye por un registro mínimo redactado.
 - **Coordenadas:** nunca en el árbol de la rama principal (se escriben en un temporal y van directas a la rama `geo`). Se guardan también las de capturas en cuarentena, para poder liberarlas sin perderlas. Caducan por fecha (90 días) en cada ejecución.
 
@@ -38,7 +51,7 @@ Aplicado en la rama `f2-arreglos-codex`:
 
 - El workflow ejecuta un commit fijado en `codigo.ref` del repo de datos, nunca `main` mutable; dependencias desde un fichero de bloqueo con hashes (`requirements/*.lock`, `--require-hashes`) y el paquete con `--no-deps`.
 - Registro único y saneado (el mismo en disco y en consola), con códigos de error propios; nunca se copia `str(e)` de una excepción ajena. Metadatos de la fuente validados (ETag, host de la URL, fechas) y prueba de PII sobre el manifiesto completo antes de promover.
-- Push atómico de `main` y `geo` con `--force-with-lease` sobre el SHA remoto observado; reparación de `geo` si le falta la última captura válida y la fuente es la misma.
+- Push atómico de `main` y `geo` con `--force-with-lease` sobre el SHA remoto observado (desde D10, con reintentos y rama de rescate); reparación de `geo` si le falta la última captura válida y la fuente es la misma.
 - Una fuente que repite una cuarentena sigue en cuarentena; liberación explícita con `liberar-cuarentena`, que deja rastro.
 - Mediana de cobertura sobre una observación efectiva por fecha (últimas 7 fechas); la deduplicación incluye la versión de procesamiento.
 - Coordenadas con conversión, finitud y rango validados; más del 15 % de nulas manda a cuarentena (ampliado en D7 a todas las no usables).
@@ -68,9 +81,9 @@ Aplicado en la rama `f2-arreglos-codex`:
 - **Ausencia transitoria con cambio:** si el alojamiento vuelve dentro de la gracia con otros atributos, la versión anterior termina el día en que vuelve, no el día en que faltó. Dentro de una generación los intervalos son contiguos, y las ausencias se cuentan aparte.
 - **Atributos versionados:** los del plan, comparados por identificador y no por etiqueta. Se añaden `object_type_id` (lo que el plan llama «modalidad» al hablar de cobertura) y `group_id` (completa o por habitaciones), porque `rental_type_ind` viene vacío en las viviendas de uso turístico de Sevilla.
 - **Identidad:** solo una reaparición tras baja inferida con otra fecha de inscripción, provincia o municipio se marca `identidad_ambigua`. Si la fecha de inscripción o el `id` cambian sin baja de por medio, no se abre generación: un test avisa.
-- **Barrio:** `barrio_id` y `version_cartografia` existen en el contrato, nulos hasta F5 (ver D8).
+- **Barrio:** `barrio_id` y `version_cartografia` salen de la asignación de D8; son nulos si el alojamiento no tiene barrio conocido.
 - **Privacidad:** los tests de dbt solo informan de recuentos. No se usan claves primarias en la base, porque el error de DuckDB escribe el valor duplicado en el registro. `dbt show` y `--store-failures` sí mostrarían o guardarían filas: no se usan en CI ni en producción.
-- **Dependencias:** dbt Core 1.12 y dbt-duckdb en el extra `modelado`, dentro de `requirements/dev.lock`. `captura.lock` no cambia. Sin paquetes de dbt externos ni telemetría.
+- **Dependencias:** dbt Core 1.12 y dbt-duckdb en el extra `modelado`, con su propio fichero de bloqueo (`requirements/modelado.lock`, D10). La captura no instala dbt. Sin paquetes de dbt externos ni telemetría.
 - **Frescura** (36 h): la mide la vigilancia sobre el estado publicado (D10), no dbt; en CI los datos sintéticos tienen fechas fijas.
 
 ## D7. Arreglos de las pruebas adversariales de F3 (15/12/2026)

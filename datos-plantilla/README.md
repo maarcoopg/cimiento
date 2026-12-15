@@ -19,7 +19,7 @@ ops/pipeline_runs.jsonl        una línea por ejecución (estado, recuentos, has
 ops/calidad.jsonl              una línea por `dbt build`: tests pasados, avisos y fallos
 ops/ediciones.jsonl            ediciones del oro generadas, con su motivo si se rehicieron
 ediciones/mes=AAAA-MM/rev=NN/{ciudad,barrios,meta}.json   ediciones del oro (inmutables)
-rama geo (huérfana)            geo/capture_date=.../rev=NN/geo.parquet: coordenadas, últimas 90 capturas
+rama geo (huérfana)            geo/capture_date=.../rev=NN/geo.parquet: coordenadas de los últimos 90 días
 ```
 
 - Una captura solo existe si tiene `manifest.json` (se escribe lo último).

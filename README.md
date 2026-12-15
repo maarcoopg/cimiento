@@ -1,66 +1,88 @@
 # Cimiento
 
-Tubería de datos abiertos sobre las viviendas y alojamientos turísticos de la provincia de Sevilla. Toma cada día una foto completa del Registro de Turismo de Andalucía (OpenRTA), la valida contra un contrato de datos y la archiva de forma inmutable para construir, con el tiempo, una historia observada de altas, cambios y bajas inferidas.
+Tubería diaria de datos abiertos sobre las viviendas turísticas de Sevilla.
 
-**Estado: en construcción (fase F7, producción).** La web está en el repositorio, sin desplegar. Lo que existe hoy:
+**El problema.** La Junta de Andalucía publica el registro de alojamientos turísticos como una foto del día: dice qué hay hoy, no qué había ayer ni qué ha desaparecido. Cimiento guarda cada día esa foto, comprueba que es fiable y reconstruye la historia: altas, cambios y bajas. Lo que publica son totales mensuales, de la ciudad y por barrio, nunca una vivienda concreta.
 
-- `contracts/openrta.yml`: contrato de datos v1 (lista blanca de columnas, tipos, claves).
-- `docs/diccionario.md`: diccionario de datos de la fuente, perfilada el 14/12/2026.
-- `docs/decisiones.md`: decisiones de arquitectura y su porqué.
-- `src/cimiento/`: paquete Python: descarga con reintentos, contrato, validaciones de cobertura, cuarentena, archivo inmutable con manifiesto, rama de coordenadas con retención y registro de ejecuciones.
-- `dbt/`: capa plata con dbt y DuckDB: observación efectiva por fecha, versiones SCD2, bajas inferidas, reapariciones y estado actual, reconstruibles desde el bronce.
-- `dbt/models/oro/` y `contracts/oro/v1/`: agregados publicables por barrio y mes y de ciudad, con supresión estadística, contratos de modelo y esquemas JSON. Un ataque de deducción automático impide exportar si puede despejar un valor suprimido (alcance y límites en `docs/decisiones.md`, D9).
-- `cartografia/barrios/`: capa oficial de barrios de Sevilla, versionada por hash, con su manifiesto y su licencia. La captura asigna cada alojamiento de la capital a su barrio y guarda solo el resultado, nunca la ubicación.
-- `datos-plantilla/`: workflow programado que ejecuta la tubería dentro del repositorio privado de datos: captura, `dbt build`, edición mensual del oro y publicación.
-- `contracts/estado/v1/`: esquema de `estado.json`, el estado diario de la tubería, sin recuentos de alojamientos.
-- `.github/workflows/vigilancia.yml`: vigilancia independiente; abre un issue si la tubería lleva más de 36 h sin éxito y lo cierra al recuperarse.
-- `publico-plantilla/`: README propuesto para el repositorio público de datos.
-- `web/`: web estática que lee lo publicado (ver `web/README.md`).
-- `docs/operacion.md`: guía de operación (fallos, cuarentenas, correcciones, publicación).
+**La escala.** La fuente trae 179.273 registros (333 MB de JSON). El 14/12/2026 había 9.494 viviendas turísticas en Sevilla capital, y el 99,19 % quedó asignado a un barrio.
 
-## Fuente y licencia de los datos
+```mermaid
+flowchart TD
+    F[OpenRTA, JSON diario] --> V[Captura: ¿cumple el contrato<br/>y la cobertura?]
+    subgraph privado [Repositorio privado de datos]
+        V -- no --> Q[Cuarentena, con motivo]
+        V -- sí --> B[Bronce: Parquet inmutable]
+        Q -. liberación manual .-> B
+        B --> P[Plata: versiones y bajas<br/>dbt + DuckDB]
+        P --> O[Oro: barrio y mes<br/>con supresión]
+        O --> A[Ataque: ¿se despeja<br/>algún valor oculto?]
+    end
+    A -- sí --> X[No se publica]
+    A -- no --> J[JSON públicos]
+    J --> W[Web estática]
+    J --> G[Vigilancia independiente]
+```
 
-Registro de Turismo de Andalucía (OpenRTA), Junta de Andalucía, licencia CC BY 4.0. Se usa la variante JSON de la descarga completa (la CSV oficial cambia de columnas a mitad de fichero; ver el diccionario).
+**Estado (15/12/2026).** El código cubre todo el recorrido. Todavía no se publican datos ni está desplegada la web: hoy se ve con la demo.
 
-Barrios de Sevilla: IDE.SEVILLA, Gerencia de Urbanismo, Ayuntamiento de Sevilla, licencia CC BY 4.0. La copia de este repositorio está transformada: coordenadas redondeadas al milímetro, orden normalizado y campos renombrados.
+## Decisiones de ingeniería
+
+- **Captura inmutable con cuarentena.** Cada captura se archiva con su manifiesto y no se sobrescribe. Si faltan columnas o un recuento se desploma, se aparta con su motivo, para que un fichero a medias no parezca una oleada de bajas. ([D3](docs/decisiones.md#d3-semántica-de-la-captura-diaria-15122026))
+- **Historia reconstruible, sin `dbt snapshot`.** Un snapshot acumula estado en la base: si se pierde, se pierde la historia. Aquí las versiones (SCD2) se calculan desde todas las capturas, así que borrar la base y rehacerla da las mismas filas. ([D6](docs/decisiones.md#d6-capa-plata-scd2-con-dbt-duckdb-15122026))
+- **Baja inferida tras 3 ausencias.** La fuente no avisa de las bajas, y faltar un día puede ser un fallo suyo. Hacen falta tres observaciones válidas seguidas sin la vivienda; un día sin captura válida no cuenta. ([D6](docs/decisiones.md#d6-capa-plata-scd2-con-dbt-duckdb-15122026))
+- **Supresión con un ataque automático.** No se publican celdas de menos de 5 viviendas, ni las que permitirían despejarlas restando. Antes de exportar, un programa intenta deducir lo oculto usando solo los ficheros publicables; si despeja un valor, la exportación se detiene. ([D9](docs/decisiones.md#d9-capa-oro-publicable-con-supresión-estadística-f6-15122026))
+- **Publicación y vigilancia separadas.** Un fallo al modelar o publicar no pierde la captura del día. La vigilancia corre en otro repositorio y mira solo lo publicado, así que también avisa si la tubería no llega a arrancar. ([D10](docs/decisiones.md#d10-producción-publicación-cadencia-y-vigilancia-f7-15122026))
+
+## Pruébalo
+
+Hacen falta Git, Python 3.13 (el script admite desde 3.12, pero solo se prueba con 3.13) y, para la web, [Node](https://nodejs.org) 22.18 o posterior. Ni claves ni datos: todo es sintético.
+
+```bash
+git clone https://github.com/maarcoopg/cimiento.git
+cd cimiento
+python scripts/demo.py      # en macOS y Linux: python3 scripts/demo.py
+```
+
+La orden crea su propio entorno, simula cuatro meses de capturas, ejecuta `dbt build`, exporta el oro con sus controles y abre la web en <http://localhost:5189> con esos datos, rotulados como ejemplo. Se para con Ctrl+C.
+
+- **Tiempo:** en un PC con Windows, 12 minutos partiendo de cero con una conexión lenta (baja unos 200 MB, casi todo dbt y sus dependencias) y 2 minutos y medio con los paquetes ya en caché. Repetirla, menos de un minuto.
+- **Sin Node**, avisa y termina en los JSON. Con `--sin-web` ni lo busca.
+- **Qué mirar:** febrero sale sin dato, porque su única captura falla a propósito, y casi todos los barrios salen suprimidos, porque el ejemplo tiene poco más de cien viviendas. La página de estado es simulada.
+- **Qué queda:** `.demo/` (datos, base DuckDB y registros) y `web/node_modules/`. Se pueden borrar.
+
+Para trabajar en el código o lanzar las pruebas: [`docs/desarrollo.md`](docs/desarrollo.md).
+
+## Estructura
+
+| Ruta | Qué hay |
+|---|---|
+| [`src/cimiento/`](src/cimiento) | Captura, contrato, cuarentena, barrios, exportación, publicación y vigilancia |
+| [`dbt/`](dbt) | Modelos de plata y oro, con sus tests |
+| [`contracts/`](contracts) | Contrato de la fuente y esquemas de lo que se publica |
+| [`cartografia/`](cartografia) | Capa oficial de barrios, versionada por su hash |
+| [`datos-plantilla/`](datos-plantilla) | Workflow diario del repositorio privado de datos |
+| [`web/`](web) | Web estática que lee los JSON |
+| [`tests/`](tests) | Pruebas con datos sintéticos, incluidas fuentes rotas a propósito |
+| [`docs/`](docs) | [Decisiones](docs/decisiones.md), [diccionario de datos](docs/diccionario.md), [operación](docs/operacion.md) y [desarrollo](docs/desarrollo.md) |
+
+**Pila:** Python, DuckDB, dbt, Parquet, shapely, GitHub Actions y Docker. Web: TypeScript y Vite.
 
 ## Privacidad
 
-Se aplica una lista blanca: los nombres de titulares, direcciones, referencias catastrales y datos de contacto se descartan en la ingesta y nunca se guardan. Los códigos de registro y las coordenadas se tratan como potencialmente personales: viven solo en un almacén privado y nunca aparecen en este repositorio, en los registros de ejecución ni en lo que se publique. Lo publicable serán únicamente agregados por barrio y mes.
+- Titulares, direcciones, referencias catastrales y contactos se descartan al ingerir: nunca se guardan.
+- Los códigos de registro y las coordenadas viven solo en el repositorio privado; las coordenadas, 90 días.
+- Solo se publican agregados por barrio y mes, y de la ciudad. Este repositorio no contiene datos del registro.
 
-Este repositorio no contiene datos del registro: solo la cartografía pública de barrios. Los datos viven en un repositorio privado aparte (ver `docs/decisiones.md`).
+## Límites
 
-## Uso local
+- La historia empieza el 14/12/2026. Lo anterior no se puede recuperar de esta fuente.
+- Las bajas son inferidas, no trámites: dicen que la vivienda ya no aparece en el registro.
+- El registro recoge lo inscrito, no lo que se alquila de verdad.
+- La supresión impide conocer el valor exacto dentro de una edición. No impide acotarlo ni comparar ediciones ([detalle](docs/decisiones.md#qué-se-garantiza-y-qué-no)).
+- Un repositorio Git como almacén basta para este volumen y un solo lector, no para mucho más ([D2](docs/decisiones.md#d2-puerta-g1-almacenamiento-repositorio-git-privado-sin-nube-de-pago-15122026)).
 
-```bash
-python -m venv .venv
-.venv/bin/python -m pip install -e ".[dev,modelado]"     # Windows: .venv\Scripts\python.exe
-.venv/bin/python -m pre_commit install
-.venv/bin/python -m pytest -n auto              # datos sintéticos, sin red
-.venv/bin/python -m cimiento perfilar --informe perfil.json   # descarga ~333 MB y perfila
-.venv/bin/python -m cimiento capturar --datos ../cimiento-datos  # captura real en un repo git de datos
-.venv/bin/python -m cimiento asignar-barrios --datos ../cimiento-datos  # calcula o repara barrios sin capturar
-.venv/bin/python -m cimiento descargar-barrios  # baja y valida la capa oficial; no la activa
-```
+## Licencias
 
-La capa plata se construye con rutas absolutas en variables de entorno. La salida es un fichero DuckDB con datos por alojamiento: es privada y nunca va en este repositorio.
-
-```bash
-make plata-demo                                  # historia sintética de 13 días y dbt build
-CIMIENTO_DATOS=/ruta/cimiento-datos CIMIENTO_PLATA=/ruta/plata.duckdb \
-  .venv/bin/dbt build --project-dir dbt --profiles-dir dbt
-```
-
-La capa oro se exporta a tres JSON para una web estática (`ciudad.json`, `barrios.json` y `meta.json`). Si falla cualquier comprobación, la salida anterior se conserva:
-
-```bash
-.venv/bin/python -m cimiento exportar-oro --datos ../cimiento-datos --salida ../oro
-.venv/bin/python -m cimiento comprobar-oro --salida ../oro  # antes de desplegar: conjunto completo y coherente
-make oro-demo                                    # lo mismo con una historia sintética de cuatro meses
-```
-
-Con Docker: `docker compose run --rm test`.
-
-## Pila
-
-Python 3.13, DuckDB, dbt, shapely, Parquet, GitHub Actions, Docker. Web: TypeScript y Vite.
+- **Registro de Turismo de Andalucía (OpenRTA)**, Junta de Andalucía, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.es).
+- **Barrios de Sevilla**, IDE.SEVILLA, Gerencia de Urbanismo, Ayuntamiento de Sevilla, CC BY 4.0. La copia de `cartografia/` está transformada: coordenadas redondeadas al milímetro, orden normalizado y campos renombrados.
+- **Código:** todavía sin licencia.
