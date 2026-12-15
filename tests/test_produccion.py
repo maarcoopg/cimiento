@@ -17,7 +17,7 @@ import yaml
 
 from cimiento import calidad, cli, ediciones, estado, oro, publicacion
 from cimiento.almacen import Almacen
-from cimiento.captura import registrar_interrupcion, sustituir_revision
+from cimiento.captura import sustituir_revision
 from cimiento.errores import ErrorCaptura
 from tests.sinteticos import FECHAS_ORO, construir, ejecutar_fecha, filas_oro
 from tests.test_plata import RAIZ
@@ -231,11 +231,6 @@ def test_el_exito_es_la_hora_de_la_captura_y_exige_modelado(tmp_path):
     assert doc["calidad"] == {"pasados": 98, "avisos": 1, "fallos": 2}
 
 
-def test_captura_interrumpida_queda_como_error(tmp_path):
-    registrar_interrupcion(tmp_path, ahora=utc("2026-12-02"))
-    assert estado.componer(tmp_path, ahora=utc("2026-12-02"))["dias"] == [{"fecha": "2026-12-02", "estado": "error"}]
-
-
 def numeros(obj, ruta: str = "") -> dict[str, int]:
     if isinstance(obj, dict):
         return {k2: v2 for k, v in obj.items() for k2, v2 in numeros(v, f"{ruta}.{k}").items()}
@@ -293,6 +288,44 @@ def test_publicacion_exacta_y_repetible(recorrido, publico):
     publicacion.preparar(recorrido[0], publico, ahora=utc("2026-03-04", 16))
     despues = arbol(publico)
     assert antes.pop("estado.json") != despues.pop("estado.json") and antes == despues
+
+
+def test_respeta_los_ficheros_mantenidos_a_mano(recorrido, publico, tmp_path):
+    plantilla = (RAIZ / "publico-plantilla" / "README.md").read_bytes()
+    (publico / "README.md").write_bytes(plantilla)
+    (publico / "LICENSE").write_bytes(b"licencia\r\n")
+    publicacion.preparar(recorrido[0], publico, ahora=utc("2026-03-04", 16))
+    publicacion.comprobar(publico)
+    assert (publico / "README.md").read_bytes() == plantilla and (publico / "LICENSE").read_bytes() == b"licencia\r\n"
+    # También sin ninguna edición, recién creado el repo.
+    nuevo = tmp_path / "nuevo"
+    nuevo.mkdir()
+    (nuevo / "README.md").write_bytes(plantilla)
+    publicacion.preparar(tmp_path / "datos", nuevo, ahora=utc("2026-12-01"))
+    assert set(arbol(nuevo)) == {"README.md", "estado.json"}
+
+
+def test_la_web_entiende_lo_publicado(publico, tmp_path):
+    """El lector de la web (web/src/contrato.ts) acepta los ficheros recién generados, con y sin edición."""
+    node = shutil.which("node")
+    version = subprocess.run([node, "--version"], capture_output=True, text=True).stdout if node else "v0.0"
+    if tuple(int(x) for x in version.strip().lstrip("v").split(".")[:2]) < (22, 18):
+        assert not os.environ.get("CI"), "en CI tiene que haber Node 22.18 o posterior"
+        pytest.skip("sin Node 22.18 o posterior")
+
+    def validar(raiz: Path) -> subprocess.CompletedProcess:
+        guion = RAIZ / "web" / "pruebas" / "validar_salida.ts"
+        return subprocess.run([node, str(guion), str(raiz)], capture_output=True, encoding="utf-8")
+
+    r = validar(publico)
+    assert r.returncode == 0 and "valido 2026-01" in r.stdout, r.stderr
+    vacio = tmp_path / "vacio"
+    vacio.mkdir()
+    publicacion.preparar(tmp_path / "datos", vacio, ahora=utc("2026-12-01"))
+    r = validar(vacio)
+    assert r.returncode == 0 and "valido sin edición" in r.stdout, r.stderr
+    (publico / "oro" / "ciudad.json").write_text("{}", encoding="utf-8")
+    assert validar(publico).returncode != 0
 
 
 def test_sin_edicion_solo_sale_el_estado(tmp_path):
@@ -369,10 +402,29 @@ def paso(trabajo: dict, nombre: str) -> dict:
 
 
 def test_la_captura_se_sube_antes_de_modelar(trabajos):
-    assert "git push" in paso(trabajos["capturar"], "Guardar")["run"]
+    assert "cimiento.subida" in paso(trabajos["capturar"], "Guardar")["run"]
     assert trabajos["modelar"]["needs"] == "capturar"
     assert not any("dbt" in str(p) or "modelado.lock" in str(p) for p in trabajos["capturar"]["steps"])
     assert paso(trabajos["capturar"], "Capturar")["timeout-minutes"] < trabajos["capturar"]["timeout-minutes"]
+
+
+def test_el_checkout_es_siempre_el_main_actual(trabajos):
+    for trabajo in trabajos.values():
+        datos = next(p for p in trabajo["steps"] if p.get("with", {}).get("path") == "datos")
+        assert datos["with"]["ref"] == "main"
+
+
+def test_el_intento_se_anota_antes_de_instalar_y_se_guarda_aunque_falle(trabajos):
+    assert trabajos["capturar"]["steps"][0]["id"] == "inicio"  # nada puede fallar antes
+    assert "steps.inicio.outputs.ejecucion" in trabajos["capturar"]["outputs"]["ejecucion"]
+    nombres = [p.get("name", "") for p in trabajos["modelar"]["steps"]]
+    anotar, instalar, guardar = (
+        next(i for i, n in enumerate(nombres) if n.startswith(x)) for x in ("Anotar", "Instalar", "Guardar")
+    )
+    assert anotar < instalar < guardar
+    paso_guardar = paso(trabajos["modelar"], "Guardar")
+    assert "!cancelled()" in paso_guardar["if"] and "instalar" not in paso_guardar["if"]
+    assert "steps.instalar.outcome == 'success'" in paso(trabajos["modelar"], "Preparar")["if"]
 
 
 def test_la_clave_solo_llega_al_paso_que_publica(trabajos):
@@ -414,6 +466,9 @@ def test_pasos_de_guardar_y_publicar_de_verdad(recorrido, trabajos, tmp_path):
     datos = trabajo / "datos"
     git("init", "-q", "-b", "main", str(datos))
     git("-C", str(datos), "remote", "add", "origin", privado.as_uri())
+    quien = ("-c", "user.name=x", "-c", "user.email=x@example.com")
+    git("-C", str(datos), *quien, "commit", "-q", "--allow-empty", "-m", "inicio")
+    git("-C", str(datos), "push", "-q", "origin", "main")
     clave_url = f"url.{publico.as_uri()}.insteadOf"
     env = os.environ | {
         "PYTHONPATH": str(RAIZ / "src"),
@@ -425,6 +480,10 @@ def test_pasos_de_guardar_y_publicar_de_verdad(recorrido, trabajos, tmp_path):
         "GIT_CONFIG_KEY_1": clave_url,
         "GIT_CONFIG_VALUE_1": "git@github.com:maarcoopg/cimiento-publico.git",
         "CLAVE": "clave-falsa",
+        "GITHUB_RUN_ID": "123456789012",
+        "GITHUB_RUN_ATTEMPT": "1",
+        "EJECUCION": "123456789012-1",
+        "INICIO": "2026-03-03T14:37:00Z",
         "HOST_GITHUB": "github.com ssh-ed25519 AAAA",
     }
 
@@ -436,11 +495,12 @@ def test_pasos_de_guardar_y_publicar_de_verdad(recorrido, trabajos, tmp_path):
             [bash(), "-eo", "pipefail", "-c", guion], cwd=cwd, env=env, capture_output=True, encoding="utf-8"
         )
 
-    for nombre in ("Guardar", "Preparar", "Subir"):
+    for nombre in ("Anotar", "Guardar", "Preparar", "Subir"):
         r = ejecutar(nombre)
         assert r.returncode == 0, nombre + r.stdout + r.stderr
         assert "clave-falsa" not in r.stdout + r.stderr
     assert "ops/ediciones.jsonl" in git("-C", str(privado), "ls-tree", "-r", "--name-only", "main")
+    assert "E_SIN_REGISTRO" in git("-C", str(privado), "show", "main:ops/pipeline_runs.jsonl")
     subidos = git("-C", str(publico), "ls-tree", "-r", "--name-only", "main").split()
     assert subidos == ["estado.json", "oro/barrios.json", "oro/ciudad.json", "oro/meta.json"]
     # Un fichero que no debería estar en el repo público detiene la publicación.

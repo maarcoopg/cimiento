@@ -24,6 +24,7 @@ COPY cartografia ./cartografia
 COPY dbt ./dbt
 COPY scripts ./scripts
 COPY datos-plantilla ./datos-plantilla
+COPY publico-plantilla ./publico-plantilla
 COPY .github/workflows ./.github/workflows
 COPY tests ./tests
 

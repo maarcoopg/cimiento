@@ -17,6 +17,8 @@ from cimiento.errores import ErrorCaptura
 
 ESTADO = "estado.json"
 ORO = tuple(f"oro/{n}" for n in ediciones.FICHEROS)
+# De quien mantiene el repo público: se respetan y nunca se escriben desde aquí.
+A_MANO = frozenset({"README.md", "LICENSE"})
 
 
 def _elementos(destino: Path) -> dict[str, Path]:
@@ -29,10 +31,10 @@ def _elementos(destino: Path) -> dict[str, Path]:
 
 def _rechazar_ajenos(destino: Path) -> set[str]:
     elementos = _elementos(destino)
-    ajenos = set(elementos) - {ESTADO, *ORO}
+    ajenos = set(elementos) - {ESTADO, *ORO, *A_MANO}
     if ajenos or any(p.is_symlink() for p in destino.rglob("*")):
         raise ErrorCaptura("E_LISTA_BLANCA", f"hay {len(ajenos)} ficheros fuera de la lista blanca, o enlaces")
-    return set(elementos)
+    return set(elementos) - A_MANO
 
 
 def comprobar(destino: Path) -> None:
@@ -56,7 +58,7 @@ def comprobar(destino: Path) -> None:
 
 
 def preparar(datos: Path, destino: Path, *, ahora: dt.datetime | None = None) -> dict:
-    """Deja en `destino` (el clon del repo público) exactamente lo publicable. Devuelve estado.json."""
+    """Deja en `destino` (el clon del repo público) lo publicable, sin tocar A_MANO. Devuelve estado.json."""
     if not destino.is_dir():
         raise ErrorCaptura("E_DESTINO", "el directorio de destino no existe")
     _rechazar_ajenos(destino)
