@@ -50,11 +50,11 @@ def orden_perfilar(args: argparse.Namespace) -> int:
 
 
 # Códigos de salida de `capturar`: 0 ok o sin cambios, 3 cuarentena, 1 error.
-SALIDA = {"ok": 0, "sin_cambios": 0, "cuarentena": 3, "error": 1}
+SALIDA = {"ok": 0, "sin_cambios": 0, "liberada": 0, "cuarentena": 3, "error": 1}
 
 
 def _imprimir(registro: dict) -> None:
-    """Resumen de la ejecución (el mismo registro de pipeline_runs: sin filas ni códigos)."""
+    """Imprime exactamente el registro saneado que se escribió en pipeline_runs."""
     sys.stdout.reconfigure(encoding="utf-8")
     print(json.dumps(registro, ensure_ascii=False, indent=2, default=str))
 
@@ -84,6 +84,14 @@ def orden_importar_f0(args: argparse.Namespace) -> int:
     return 0
 
 
+def orden_liberar(args: argparse.Namespace) -> int:
+    from cimiento.captura import liberar_cuarentena
+
+    registro = liberar_cuarentena(args.datos, args.fecha, args.rev, args.motivo)
+    _imprimir(registro)
+    return SALIDA.get(registro["estado"], 1)
+
+
 def construir_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="cimiento", description=__doc__)
     sub = ap.add_subparsers(dest="orden", required=True)
@@ -103,6 +111,13 @@ def construir_parser() -> argparse.ArgumentParser:
     p.add_argument("--datos", type=Path, required=True, help="ruta del repositorio privado de datos")
     p.add_argument("--desde", type=Path, required=True, help="directorio _interno/capturas/AAAA-MM-DD")
     p.set_defaults(func=orden_importar_f0)
+
+    p = sub.add_parser("liberar-cuarentena", help="promueve a bronce una captura en cuarentena (deja rastro en ops)")
+    p.add_argument("--datos", type=Path, required=True, help="ruta del repositorio privado de datos")
+    p.add_argument("--fecha", required=True, help="capture_date de la cuarentena (AAAA-MM-DD)")
+    p.add_argument("--rev", type=int, required=True, help="revisión de la cuarentena")
+    p.add_argument("--motivo", required=True, help="por qué se libera (queda registrado)")
+    p.set_defaults(func=orden_liberar)
     return ap
 
 

@@ -13,7 +13,13 @@ cobertura:
 
 geo:
   rama: geo                        # rama huérfana del repo de datos, reconstruida en cada captura
-  retener_capturas: 90
+  retener_dias: 90                 # caducidad por fecha de captura, aplicada en todas las ejecuciones
+  # Coordenadas: nulas (sin dato, no convertibles o no finitas) por encima de este % -> cuarentena.
+  # Referencia: 5,6 % de nulas en la provincia el 14/12/2026.
+  max_nulas_pct: 0.15
+  # Caja aproximada de Andalucía en EPSG:25830; fuera de ella solo se avisa con recuento.
+  rango_x: [0, 650000]
+  rango_y: [3980000, 4320000]
 
 descarga:
   reintentos: 3

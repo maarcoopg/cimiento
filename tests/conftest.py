@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -94,3 +95,11 @@ def sin_red(monkeypatch):
 @pytest.fixture
 def fuente_sintetica(tmp_path: Path) -> Path:
     return escribir_json(tmp_path / "openrta.json", generar_filas())
+
+
+@pytest.fixture
+def datos(tmp_path: Path) -> Path:
+    d = tmp_path / "cimiento-datos"
+    d.mkdir()
+    subprocess.run(["git", "init", "-q", str(d)], check=True)
+    return d

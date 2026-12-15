@@ -12,20 +12,13 @@ import pytest
 from cimiento import captura, geo, privacidad
 from cimiento.almacen import Almacen
 from cimiento.cli import main
+from cimiento.errores import ErrorCaptura
 from tests.conftest import CELDAS_BASE, EMAIL_FALSO, TELEFONO_FALSO, escribir_json, generar_filas
 
 DIA1 = dt.datetime(2026, 12, 14, 14, 0, tzinfo=dt.UTC)
 DIA2 = dt.datetime(2026, 12, 15, 14, 0, tzinfo=dt.UTC)
 DIA3 = dt.datetime(2026, 12, 16, 14, 0, tzinfo=dt.UTC)
 VUT_SEVILLA = (6372, "SEVILLA", 46, "Vivienda de uso turístico")
-
-
-@pytest.fixture
-def datos(tmp_path: Path) -> Path:
-    d = tmp_path / "cimiento-datos"
-    d.mkdir()
-    subprocess.run(["git", "init", "-q", str(d)], check=True)
-    return d
 
 
 def ejecutar(datos: Path, filas: list[dict], ahora: dt.datetime, **kw) -> dict:
@@ -92,11 +85,13 @@ def test_cuarentena_por_caida_de_celda(datos):
     assert any("municipio 6372 tipo 46" in m for m in r["motivos"])
     m = json.loads((datos / r["ruta"] / "manifest.json").read_text(encoding="utf-8"))
     assert m["estado"] == "cuarentena" and m["motivos"]
-    # No cuenta como captura válida ni toca la rama geo.
+    # No cuenta como captura válida; sus coordenadas sí van a geo (por si se libera).
     assert len(Almacen(datos).capturas("bronze")) == 1
-    assert geo.entradas_rama(datos) == [("2026-12-14", 0)]
-    # La misma fuente otra vez no crea otra cuarentena.
-    assert ejecutar(datos, generar_filas(celdas_con(vut=60)), DIA2.replace(hour=15))["estado"] == "sin_cambios"
+    assert geo.entradas_rama(datos) == [("2026-12-14", 0), ("2026-12-15", 0)]
+    # La misma fuente otra vez sigue en cuarentena, sin crear otra revisión.
+    r2 = ejecutar(datos, generar_filas(celdas_con(vut=60)), DIA2.replace(hour=15))
+    assert r2["estado"] == "cuarentena" and r2["igual_a"] == r["ruta"] and r2["motivos"] == r["motivos"]
+    assert len(Almacen(datos).capturas("quarantine")) == 1
 
 
 def test_cuarentena_por_total(datos):
@@ -171,9 +166,9 @@ def test_cerrojo_impide_dos_escritores(datos):
     assert r["estado"] == "error" and "otra captura en curso" in r["motivos"][0]
 
 
-def test_rama_geo_retiene_ultimas_n_en_un_solo_commit(datos):
+def test_rama_geo_caduca_por_fecha_en_un_solo_commit(datos):
     config = captura.cargar_config()
-    config["geo"]["retener_capturas"] = 2
+    config["geo"]["retener_dias"] = 1
     for i, dia in enumerate((DIA1, DIA2, DIA3)):
         assert ejecutar(datos, generar_filas(celdas_con(vut=120 + i)), dia, config=config)["estado"] == "ok"
     assert geo.entradas_rama(datos) == [("2026-12-15", 0), ("2026-12-16", 0)]
@@ -187,7 +182,7 @@ def test_pii_en_columna_permitida_aborta_sin_guardar(datos):
     filas = generar_filas()
     filas[0]["categories"] = EMAIL_FALSO
     r = ejecutar(datos, filas, DIA1)
-    assert r["estado"] == "error" and r["motivos"][0].startswith("PermissionError")
+    assert r["estado"] == "error" and r["motivos"][0].startswith("E_PRIVACIDAD")
     assert EMAIL_FALSO not in json.dumps(r)
     assert not (datos / "bronze").exists() or not list((datos / "bronze").rglob("*.parquet"))
 
@@ -252,5 +247,5 @@ def test_importar_captura_f0(datos, tmp_path):
     assert captura.importar_captura_f0(datos, f0)["estado"] == "sin_cambios"
     # Un Parquet alterado no se importa.
     (f0 / "openrta.parquet").write_bytes(b"alterado")
-    with pytest.raises(ValueError):
+    with pytest.raises(ErrorCaptura):
         captura.importar_captura_f0(Path(tmp_path / "otro"), f0)
