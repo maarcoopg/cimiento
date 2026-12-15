@@ -160,4 +160,4 @@ El repo privado gasta de la cuota gratuita (2.000 min/mes); los públicos no. Gi
 | Fuente lenta todos los días | 17 min | 3 min (estimado) | 600 min |
 | Tope por `timeout-minutes` | 45 min | 20 min | 1.950 min |
 
-Ni agotando el tiempo a diario se pasa de la cuota, siempre que no haya otros repos privados gastando ni muchos relanzamientos a mano. El coste es 0 €.
+Ni agotando el tiempo a diario se pasa de la cuota, siempre que no haya otros repos privados gastando ni muchos relanzamientos a mano.
