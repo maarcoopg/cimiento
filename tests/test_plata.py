@@ -14,7 +14,7 @@ import duckdb
 import pytest
 
 from cimiento.almacen import Almacen, ruta_relativa
-from cimiento.captura import liberar_cuarentena
+from cimiento.captura import cargar_config, liberar_cuarentena
 from tests.sinteticos import CASOS, OBSERVADOS, codigo, construir, dia, ejecutar_dia, filas_del_dia, sustituir
 
 RAIZ = Path(__file__).resolve().parents[1]
@@ -23,6 +23,7 @@ TABLAS = (
     "observaciones",
     "dias_captura",
     "stg_openrta",
+    "asignacion_barrio",
     "presencias",
     "dim_alojamiento_generacion",
     "dim_alojamiento_version",
@@ -139,6 +140,9 @@ VERSIONES = {
     "baja_al_limite": [(1, 1, 11, "baja_inferida", 4, 3, 0)],
     "registro_corregido": ABIERTA_DESDE_EL_INICIO,
     "etiqueta": ABIERTA_DESDE_EL_INICIO,
+    "muda_barrio": [(1, 1, 8, "cambio", 4, 3, 0), (1, 8, None, "abierta", 4, 0, 0)],
+    "muda_dentro": ABIERTA_DESDE_EL_INICIO,
+    "hotel_sin_coordenada": ABIERTA_DESDE_EL_INICIO,
 }
 
 
@@ -153,10 +157,19 @@ def test_versiones(plata, caso):
     assert filas == VERSIONES[caso]
 
 
-def test_barrio_preparado_y_vacio(plata):
-    assert consulta(plata, "select count(barrio_id), count(version_cartografia) from dim_alojamiento_version") == [
-        (0, 0)
-    ]
+def test_barrio_por_version(plata):
+    filas = consulta(
+        plata,
+        "select codigo, generacion, num_version, barrio_id, version_cartografia from dim_alojamiento_version",
+    )
+    vigente = cargar_config()["barrios"]["version"]
+    esperado = {
+        ("muda_barrio", 1, 2): ("06-triana-este", vigente),
+        ("hotel_sin_coordenada", 1, 1): (None, None),
+        ("ambigua_municipio", 2, 1): (None, None),  # reaparece en otro municipio
+    }
+    for caso, gen, num, barrio, version in ((CASO[f[0]], *f[1:]) for f in filas):
+        assert (barrio, version) == esperado.get((caso, gen, num), ("01-santa-cruz", vigente)), (caso, gen, num)
 
 
 # ---- generaciones, eventos y estado ----------------------------------------------------------
@@ -182,8 +195,9 @@ def test_eventos(plata):
         ("vuelve_al_valor", 1, "cambio", 11, 11),
         ("transitoria_con_cambio", 1, "cambio", 8, 8),
         ("baja_al_limite", 1, "baja_inferida", 11, 13),
+        ("muda_barrio", 1, "cambio", 8, 8),
     }
-    assert len(filas) == 15
+    assert len(filas) == 16
 
 
 def test_carga_inicial_no_es_alta(plata):
@@ -297,7 +311,8 @@ def test_captura_efectiva_vacia_no_pasa(tmp_path):
     manifiesto["ficheros"]["openrta.parquet"]["sha256"] = hashlib.sha256(parquet.read_bytes()).hexdigest()
     (ruta / "manifest.json").write_text(json.dumps(manifiesto), encoding="utf-8")
     assert dbt(datos, tmp_path / "plata").returncode != 0
-    assert fallidos(tmp_path / "plata") == {"filas_segun_manifiesto"}
+    # La asignación de barrio de esa captura también deja de cuadrar.
+    assert fallidos(tmp_path / "plata") == {"filas_segun_manifiesto", "asignacion_completa", "cobertura_barrios_vut"}
 
 
 def test_fallos_bloquean_y_no_muestran_codigos(tmp_path):

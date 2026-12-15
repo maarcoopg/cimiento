@@ -36,11 +36,17 @@ CASOS = (
     "baja_al_limite",
     "registro_corregido",
     "etiqueta",
+    "muda_barrio",
+    "muda_dentro",
+    "hotel_sin_coordenada",
 )
 NUM = {caso: i for i, caso in enumerate(CASOS, start=1)}
 # Días sin observación válida: 4 (cuarentena), 5 (error), 6 (no se ejecutó).
 # Días «sin_cambios»: 2, 10 (con otra captura después) y 13.
 OBSERVADOS = (1, 2, 3, 7, 8, 9, 10, 11, 12, 13)
+
+# Puntos ficticios en dos barrios reales de la cartografía versionada (no son alojamientos).
+SANTA_CRUZ, SANTA_CRUZ_2, TRIANA_ESTE = ("235001,5", "4142000.25"), ("235100,5", "4142000.25"), ("234000", "4141500")
 
 AUSENTE = {
     "baja": {7, 8, 9, 10, 11, 12, 13},
@@ -85,17 +91,24 @@ def filas_del_dia(n: int, **plazas: int) -> list[dict]:
             f["registration_date"] = "20200116"
         if caso == "etiqueta" and n >= 8:
             f["objects_type_id"] = "Vivienda de uso turistico"
+        if caso == "muda_barrio" and n >= 8:
+            f["coord_x"], f["coord_y"] = TRIANA_ESTE
+        if caso == "muda_dentro":
+            f["coord_x"], f["coord_y"] = SANTA_CRUZ if n < 8 else SANTA_CRUZ_2
+        if caso == "hotel_sin_coordenada":  # hotel: la cobertura mínima de barrio se exige a las viviendas
+            f |= {"object_type_id": 3, "objects_type_id": "Hotel", "coord_x": None, "coord_y": None, "srid": None}
         if caso in plazas:
             f["tot_gen_places"] = plazas[caso]
         res.append(f)
     return res
 
 
-def ejecutar_dia(datos: Path, n: int, hora: int, filas: list[dict] | None) -> dict:
+def ejecutar_dia(datos: Path, n: int, hora: int, filas: list[dict] | None, barrios: dict | None = None) -> dict:
     """Una ejecución de la captura el día `n`; sin filas, la descarga falla."""
     config = cargar_config()
     # Con una veintena de filas, los umbrales reales pondrían todo en cuarentena.
     config["cobertura"] |= {"total_desviacion_max": 0.5}
+    config["barrios"] |= barrios or {}
 
     def descargador(_url, destino: Path) -> dict:
         if filas is None:
