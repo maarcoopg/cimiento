@@ -1,0 +1,52 @@
+{
+  "esquema": 1,
+  "datos_hasta": "2026-12-15",
+  "primer_mes": "2026-12",
+  "ultimo_mes": "2026-12",
+  "versiones": {
+    "cimiento": "0.4.0",
+    "contrato_fuente": 1
+  },
+  "parametros": {
+    "min_celda": 5,
+    "n_ausencias": 3
+  },
+  "atribuciones": [
+    {
+      "fuente": "Registro de Turismo de Andalucía (OpenRTA), Junta de Andalucía",
+      "atribucion": "Registro de Turismo de Andalucía (OpenRTA), Junta de Andalucía, CC BY 4.0. Datos transformados.",
+      "licencia": "CC BY 4.0",
+      "licencia_url": "https://creativecommons.org/licenses/by/4.0/deed.es"
+    }
+  ],
+  "cartografias": [
+    {
+      "version": "1a90ea695145f0fd",
+      "fuente": "IDE.SEVILLA, capa «Barrios» (Gerencia de Urbanismo, Ayuntamiento de Sevilla)",
+      "atribucion": "Barrios de Sevilla: IDE.SEVILLA, Gerencia de Urbanismo, Ayuntamiento de Sevilla, CC BY 4.0. Datos transformados.",
+      "licencia": "CC BY 4.0",
+      "licencia_url": "https://creativecommons.org/licenses/by/4.0/deed.es"
+    }
+  ],
+  "notas": [
+    "Viviendas de uso turístico de Sevilla capital presentes en la última observación válida de cada mes.",
+    "La historia empieza en la primera observación; un mes sin observaciones sale «sin_dato» y no se rellena.",
+    "«suprimido»: no se publica por tener menos del mínimo de viviendas (también si son cero) o para que otra celda no se pueda despejar. No se indica cuál de los dos motivos es.",
+    "Las bajas son inferidas: ausencia en varias observaciones seguidas. Se fechan en la primera ausencia, así que un mes ya publicado puede revisarse; «bajas_cerradas» indica que sus ausencias están resueltas.",
+    "Las ausencias provisionales no cuentan en el stock ni en las bajas.",
+    "«no_aplica»: con las observaciones disponibles todavía no puede haber ningún movimiento de ese tipo.",
+    "Las altas observadas excluyen la carga inicial. Las reapariciones tras una baja, las vueltas de una ausencia corta y los cambios de tipo o de municipio también mueven el stock y no se publican: la variación del stock no tiene por qué coincidir con altas menos bajas.",
+    "Las inscripciones registrales solo incluyen viviendas que siguen en el registro (sesgo de supervivencia). Es otra serie: no se suma a las altas observadas.",
+    "Las plazas son las declaradas en el registro; unas pocas viviendas no las declaran."
+  ],
+  "ficheros": {
+    "ciudad.json": {
+      "sha256": "aa1ac71a59d527f4d969ea732a173e9914d4c9e1c30fd9f56ec4f0b6c0031779",
+      "bytes": 6827
+    },
+    "barrios.json": {
+      "sha256": "862d159ad2a332f94f65bc511d5d478040be086560aa3f82e5cb922697c8d051",
+      "bytes": 13670
+    }
+  }
+}
