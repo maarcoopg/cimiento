@@ -5,6 +5,9 @@ La capa vive en este repositorio, en `cartografia/barrios/<version>/`:
     manifest.json     origen, fechas, sha256, licencia, atribución y resultado de la validación
     licencia.json     copia de los metadatos de la ficha oficial que declaran la licencia
 
+`orden_activacion` (en el manifiesto) es un entero revisado que ordena las cartografías: no se cambia ni se
+repite, porque las versiones del alojamiento se deciden con la más antigua que compartan dos capturas.
+
 `version_cartografia` es el hash del contenido canónico: mismas geometrías y nombres, misma versión.
 La descarga es una orden aparte (`descargar-barrios`); la captura diaria solo lee la copia, cuya
 versión vigente se fija a mano en `barrios.version` de config/captura.yml.
@@ -41,6 +44,7 @@ class Cartografia:
 
     version: str
     sha256: str
+    orden: int
     barrio_ids: tuple[str, ...]
     geometrias: tuple[shapely.Geometry, ...]
 
@@ -132,6 +136,19 @@ def directorio(cfg: dict) -> Path:
     return cimiento.raiz() / cfg["directorio"]
 
 
+def ordenes_activacion(cfg: dict) -> dict[str, int]:
+    """Orden de activación de cada cartografía guardada; error si falta, no es un entero positivo o se repite."""
+    ordenes = {}
+    for m in sorted(directorio(cfg).glob("*/manifest.json")):
+        orden = json.loads(m.read_text(encoding="utf-8")).get("orden_activacion")
+        if not isinstance(orden, int) or isinstance(orden, bool) or orden < 1:
+            raise ErrorCaptura("E_CARTOGRAFIA", "hay una cartografía sin orden_activacion válido")
+        ordenes[m.parent.name] = orden
+    if len(set(ordenes.values())) != len(ordenes):
+        raise ErrorCaptura("E_CARTOGRAFIA", "dos cartografías tienen el mismo orden_activacion")
+    return ordenes
+
+
 def cargar(cfg: dict) -> Cartografia:
     """Lee la versión vigente y comprueba su hash y su validez."""
     version = str(cfg["version"])
@@ -144,7 +161,10 @@ def cargar(cfg: dict) -> Cartografia:
     if version_de(contenido) != version:
         raise ErrorCaptura("E_CARTOGRAFIA", f"el contenido de la cartografía {version} no coincide con su hash")
     ids, geoms, _ = validar(contenido, cfg)
-    return Cartografia(version, hashlib.sha256(contenido).hexdigest(), ids, geoms)
+    orden = ordenes_activacion(cfg).get(version)
+    if orden is None:
+        raise ErrorCaptura("E_CARTOGRAFIA", f"la cartografía {version} no tiene manifiesto")
+    return Cartografia(version, hashlib.sha256(contenido).hexdigest(), orden, ids, geoms)
 
 
 def guardar(capa: dict, cfg: dict, origen: dict, licencia: dict | None = None) -> dict:
@@ -155,12 +175,14 @@ def guardar(capa: dict, cfg: dict, origen: dict, licencia: dict | None = None) -
     destino = directorio(cfg) / version
     if (destino / "manifest.json").is_file():
         return {"estado": "sin_cambios", "version_cartografia": version} | resumen
+    orden = max(ordenes_activacion(cfg).values(), default=0) + 1
     destino.mkdir(parents=True, exist_ok=True)
     (destino / FICHERO).write_bytes(contenido)
     if licencia is not None:
         _escribir_json(destino / "licencia.json", licencia)
     manifiesto = {
         "version_cartografia": version,
+        "orden_activacion": orden,
         "fichero": FICHERO,
         "sha256": hashlib.sha256(contenido).hexdigest(),
         "bytes": len(contenido),

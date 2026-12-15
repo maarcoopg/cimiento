@@ -20,6 +20,7 @@ models:
       - combinacion_unica: {arguments: {columnas: [captura, version_cartografia]}}
     columns:
       - {name: asignacion, data_tests: [unique, not_null]}
+      - {name: orden_cartografia, data_tests: [not_null]}
       - {name: calculada_utc, data_tests: [not_null]}
       - {name: filas, data_tests: [not_null]}
       - {name: parquet_sha256, data_tests: [not_null]}

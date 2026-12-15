@@ -23,7 +23,7 @@ import shapely
 
 import cimiento
 from cimiento import cartografia, contrato, errores, fuente, geo, privacidad
-from cimiento.almacen import ASIGNACION, Almacen, Captura, ruta_asignacion
+from cimiento.almacen import Almacen, Captura, ruta_asignacion
 from cimiento.cartografia import Cartografia
 from cimiento.errores import ErrorCaptura
 
@@ -107,6 +107,7 @@ def _asignar_captura(
             "capture_date": c.fecha,
             "revision": c.rev,
             "version_cartografia": cart.version,
+            "orden_cartografia": cart.orden,
             "cartografia_sha256": cart.sha256,
             "calculada_utc": ahora.isoformat(timespec="seconds"),
             "bronce_sha256": c.manifiesto["ficheros"]["openrta.parquet"]["sha256"],
@@ -140,7 +141,12 @@ def completar(
     rama = cfg_geo.get("rama", "geo")
     cart = cartografia.cargar(config["barrios"])
     alm.apartar_asignaciones_incompletas()
-    pendientes = [c for c in alm.capturas("bronze") if not alm.tiene_asignacion(c, cart.version)]
+    asignadas = {(c.fecha, c.rev): alm.ordenes_asignados(c) for c in alm.capturas("bronze")}
+    if any((v == cart.version) != (o == cart.orden) for previas in asignadas.values() for v, o in previas.items()):
+        raise ErrorCaptura("E_CARTOGRAFIA", "el orden de activación no coincide con el de asignaciones ya guardadas")
+    # Nunca se añade a una captura una cartografía anterior a las que ya tiene (p. ej. al volver a una
+    # antigua): pasaría a decidir y reescribiría versiones.
+    pendientes = [c for c in alm.capturas("bronze") if max(asignadas[c.fecha, c.rev].values(), default=0) < cart.orden]
     en_geo = set(geo.entradas_rama(alm.raiz, rama)) if pendientes and geo.es_repo_git(alm.raiz) else set()
     res: dict = {"version_cartografia": cart.version, "calculadas": 0}
     fallos: list[str] = []
@@ -155,7 +161,7 @@ def completar(
                     ruta = geo.extraer(alm.raiz, c.fecha, c.rev, Path(tmp) / "geo.parquet", rama)
                 else:
                     # Coordenadas caducadas: solo es un hueco si no hay asignación con otra cartografía.
-                    sin_remedio += not (alm.raiz / ASIGNACION / c.ruta.parent.name / c.ruta.name).is_dir()
+                    sin_remedio += not asignadas[clave]
                     continue
                 recuento = _asignar_captura(alm, c, ruta, cart, contrato_, cfg_geo, ahora)
                 res["calculadas"] += 1

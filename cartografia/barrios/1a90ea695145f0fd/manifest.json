@@ -1,5 +1,6 @@
 {
   "version_cartografia": "1a90ea695145f0fd",
+  "orden_activacion": 1,
   "fichero": "barrios.geojson",
   "sha256": "1a90ea695145f0fdff5c7d132ee084de28bc1ff5bc0f37bafa29a93876c6b340",
   "bytes": 351699,

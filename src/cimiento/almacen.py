@@ -172,8 +172,11 @@ class Almacen:
         por_fecha = {f: min(cs, key=lambda x: x[0])[1] for f, cs in candidatas.items()}
         return [por_fecha[f] for f in sorted(por_fecha)[-n:]] if n > 0 else []
 
-    def tiene_asignacion(self, c: Captura, version: str) -> bool:
-        return (self.raiz / ruta_asignacion(c.fecha, c.rev, version) / MANIFIESTO).is_file()
+    def ordenes_asignados(self, c: Captura) -> dict[str, int]:
+        """Cartografías con las que ya se asignó una captura, con su orden de activación."""
+        manifiestos = (self.raiz / ruta_asignacion(c.fecha, c.rev, "x")).parent.glob(f"cartografia=*/{MANIFIESTO}")
+        leidos = [json.loads(m.read_text(encoding="utf-8")) for m in manifiestos]
+        return {m["version_cartografia"]: m["orden_cartografia"] for m in leidos}
 
     def siguiente_rev(self, fecha: str) -> int:
         usados = [r for zona in ZONAS for f, r, _ in self._directorios_rev(zona) if f == fecha]

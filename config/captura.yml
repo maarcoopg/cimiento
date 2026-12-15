@@ -40,7 +40,8 @@ descarga:
 
 barrios:
   # Cartografía vigente: cartografia/barrios/<version>/. Cambiarla es una decisión revisada: se
-  # descarga con `python -m cimiento descargar-barrios` y se fija aquí a mano. La siguiente captura
+  # descarga con `python -m cimiento descargar-barrios`, se revisa su `orden_activacion` (mayor que el de
+  # las anteriores y ya inmutable) y se fija aquí a mano. La siguiente captura
   # recalcula las asignaciones de todas las capturas que sigan en la rama geo.
   version: "1a90ea695145f0fd"
   directorio: cartografia/barrios
