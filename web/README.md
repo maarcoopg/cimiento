@@ -1,7 +1,7 @@
 # Web de Collación
 
 Web estática (Vite, TypeScript, sin librerías en el navegador) que lee al abrirse los JSON publicados en
-`maarcoopg/collacion-publico`: `ciudad.json`, `barrios.json`, `meta.json` y `estado.json`.
+`maarcoopg/collacion-publico`: `oro/ciudad.json`, `oro/barrios.json`, `oro/meta.json` y `estado.json`.
 
 ```bash
 npm ci

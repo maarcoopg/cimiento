@@ -34,9 +34,10 @@ function estado(caso: string): string {
 }
 
 const responder: Connect.NextHandleFunction = (req, res, next) => {
-  const m = /^\/ejemplo\/([a-z-]+)\/([a-z]+\.json)/.exec(req.url ?? '');
+  const m = /^\/ejemplo\/([a-z-]+)\/(estado\.json|oro\/[a-z]+\.json)/.exec(req.url ?? '');
   if (!m) return next();
-  const [, caso = '', nombre = ''] = m;
+  const [, caso = '', ruta = ''] = m;
+  const nombre = ruta.replace('oro/', ''); // las mismas rutas que en collacion-publico
   const carpeta = CON_HISTORIA.includes(caso) ? 'meses' : 'lanzamiento';
   const origen = caso === 'demo' && ORO_DEMO ? pathToFileURL(`${ORO_DEMO}/`) : new URL(`./${carpeta}/`, import.meta.url);
   let cuerpo: string | undefined;

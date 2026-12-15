@@ -20,3 +20,6 @@ datos/
 *.duckdb.wal
 *.parquet
 *.jsonl
+
+# Local Netlify folder
+.netlify

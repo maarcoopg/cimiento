@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { ultimos30 } from '../src/calendario.ts';
 import { FormatoInvalido, leerBarrios, leerCiudad, leerEstado, leerMeta } from '../src/contrato.ts';
+import { RUTAS } from '../src/rutas.ts';
 import { frescura, hoyEnSevilla, nombreBarrio, sumarMeses } from '../src/formato.ts';
 
 const leer = (caso: string, n: string) =>
@@ -26,6 +27,12 @@ for (const caso of ['meses', 'lanzamiento'])
     assert.equal(leerBarrios(leer(caso, 'barrios')).barrios.length, 110);
     assert.equal(leerMeta(leer(caso, 'meta')).atribuciones.length, 2);
   });
+
+test('la web pide los ficheros donde la tubería los publica', () => {
+  const guia = readFileSync(new URL('../../publico-plantilla/README.md', import.meta.url), 'utf8');
+  const publicados = [...guia.matchAll(/^\| `([^`]+\.json)`/gm)].map((m) => m[1]);
+  assert.deepEqual(Object.values(RUTAS).sort(), publicados.sort());
+});
 
 test('el mapa cubre exactamente los barrios publicados', () => {
   const mapa = JSON.parse(readFileSync(new URL('../src/mapa/barrios.json', import.meta.url), 'utf8'));
