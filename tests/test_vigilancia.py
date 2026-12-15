@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
+from jsonschema import Draft202012Validator
 
 from cimiento import vigilancia
 from cimiento.vigilancia import API, MARCA, REPO_PUBLICO, URL_ESTADO
@@ -14,9 +16,28 @@ REPO = "dueno/codigo"
 AHORA = dt.datetime(2026, 12, 20, 12, tzinfo=dt.UTC)
 
 
-def estado(horas: float | None) -> bytes:
-    exito = None if horas is None else (AHORA - dt.timedelta(hours=horas)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    return json.dumps({"esquema": 1, "ultimo_exito_utc": exito}).encode()
+PROPIO = {"login": "github-actions[bot]"}
+
+
+def hora(horas: float) -> str:
+    return (AHORA - dt.timedelta(hours=horas)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def documento(horas: float | None = 1, **cambios) -> dict:
+    return {
+        "esquema": 1,
+        "generado_utc": hora(0.5 if horas is None or horas > 0.5 else horas),
+        "ultimo_exito_utc": None if horas is None else hora(horas),
+        "fecha_fuente": "2026-12-20",
+        "dias": [{"fecha": "2026-12-19", "estado": "error"}, {"fecha": "2026-12-20", "estado": "ok"}],
+        "calidad": {"pasados": 98, "avisos": 0, "fallos": 0},
+        "versiones": {"cimiento": "0.5.0", "codigo_sha": "a" * 40},
+        "oro": {"edicion": "2026-12", "provisional": True},
+    } | cambios
+
+
+def estado(horas: float | None = 1, **cambios) -> bytes:
+    return json.dumps(documento(horas, **cambios)).encode()
 
 
 class GitHub:
@@ -33,13 +54,16 @@ class GitHub:
         ruta = url.removeprefix(f"{API}/repos/{REPO}/issues")
         assert ruta != url, "petición a un sitio inesperado"
         if metodo == "GET":
-            return 200, json.dumps([i for i in self.issues if i["state"] == "open"]).encode()
+            consulta = parse_qs(urlsplit(url).query)
+            pagina, tam = int(consulta.get("page", ["1"])[0]), int(consulta["per_page"][0])
+            lista = [i for i in self.issues if i["state"] == "open"]
+            return 200, json.dumps(lista[(pagina - 1) * tam : pagina * tam]).encode()
         if metodo == "PATCH":
             self.issues[int(ruta.strip("/")) - 1] |= cuerpo
         elif ruta.endswith("/comments"):
             self.comentarios += 1
         else:
-            self.issues.append(cuerpo | {"number": len(self.issues) + 1, "state": "open"})
+            self.issues.append(cuerpo | {"number": len(self.issues) + 1, "state": "open", "user": PROPIO})
         return 201, b"{}"
 
     def abiertos(self) -> int:
@@ -82,8 +106,26 @@ def test_un_solo_issue_y_se_cierra_al_recuperarse():
         b'{"esquema": 1, "ultimo_exito_utc": 5}',
         b'{"esquema": 1, "ultimo_exito_utc": "2026-99-20T11:00:00Z"}',
         b'{"esquema": 1, "ultimo_exito_utc": "@todos https://malo.example"}',
-        estado(-5),
         estado(None),
+        b"[" * 100_000,
+        b'{"a":' * 20_000,
+        # Nada futuro, aunque el último éxito sea reciente.
+        estado(-5),
+        estado(generado_utc=hora(-1)),
+        estado(fecha_fuente="2026-12-21"),
+        estado(dias=[{"fecha": "2026-12-21", "estado": "ok"}]),
+        # Fechas que no existen o días que faltan.
+        estado(fecha_fuente="2026-02-31"),
+        estado(dias=[{"fecha": "2026-12-32", "estado": "ok"}]),
+        estado(dias=[{"fecha": "2026-12-18", "estado": "ok"}, {"fecha": "2026-12-20", "estado": "ok"}]),
+        # El éxito no puede ser posterior al propio fichero.
+        estado(1, generado_utc=hora(5)),
+        # Contrato incompleto con un éxito reciente.
+        json.dumps({"esquema": 1, "ultimo_exito_utc": hora(1)}).encode(),
+        estado(viviendas=9494),
+        estado(esquema=True),
+        estado(calidad={"pasados": 98, "avisos": 0}),
+        estado(calidad={"pasados": True, "avisos": 0, "fallos": 0}),
     ],
 )
 def test_estado_corrupto_o_sin_exito_abre_issue(cuerpo):
@@ -113,13 +155,50 @@ def test_no_toca_issues_ajenos_ni_pull_requests():
     gh.issues = [
         {"number": 1, "state": "open", "body": "abierto a mano"},
         {"number": 2, "state": "open", "body": None},
-        {"number": 3, "state": "open", "body": MARCA, "pull_request": {}},
+        {"number": 3, "state": "open", "body": MARCA, "pull_request": {}, "user": PROPIO},
+        {"number": 4, "state": "open", "body": f"copio {MARCA}", "user": {"login": "cualquiera"}},
+        {"number": 5, "state": "open", "body": MARCA, "user": None},
     ]
     pasar(gh)
-    assert gh.abiertos() == 3
+    assert gh.abiertos() == 5
     gh.cuerpo = estado(40)
+    pasar(gh)  # el que copia la marca tampoco impide abrir el bueno
+    assert gh.abiertos() == 6
+
+
+@pytest.mark.parametrize("ajenos", [99, 100, 250])
+def test_encuentra_su_issue_en_cualquier_pagina(ajenos):
+    gh = GitHub(estado(40))
+    gh.issues = [{"number": i + 1, "state": "open", "body": "ajeno", "user": PROPIO} for i in range(ajenos)]
     pasar(gh)
-    assert gh.abiertos() == 4
+    pasar(gh)
+    assert gh.abiertos() == ajenos + 1
+    gh.cuerpo = estado(1)
+    pasar(gh)
+    assert gh.abiertos() == ajenos and gh.issues[-1]["state"] == "closed"
+
+
+def test_margen_de_reloj_pequeno():
+    assert vigilancia.evaluar(200, estado(-0.1), AHORA) is None
+    assert vigilancia.evaluar(200, estado(-0.3), AHORA) is not None
+
+
+def test_el_validador_propio_coincide_con_jsonschema():
+    """La vigilancia no instala nada: su validador tiene que decir lo mismo que el oficial."""
+    esquema = json.loads(vigilancia.ESQUEMA.read_text(encoding="utf-8"))
+    oficial = Draft202012Validator(esquema)
+    raros = (None, True, 1, -1, 7, "", "x", "2026-12", [], {}, [{}], [documento()["dias"][0]] * 31)
+    casos = [documento(), *raros]
+    for clave, valor in documento().items():
+        casos.append({k: v for k, v in documento().items() if k != clave})
+        casos += [documento(**{clave: raro}) for raro in raros]
+        if isinstance(valor, dict):
+            for sub in valor:
+                casos.append(documento(**{clave: {k: v for k, v in valor.items() if k != sub}}))
+                casos += [documento(**{clave: valor | {sub: raro}}) for raro in raros]
+            casos.append(documento(**{clave: valor | {"extra": 1}}))
+    veredictos = [vigilancia.cumple(c, esquema, esquema) for c in casos]
+    assert veredictos == [oficial.is_valid(c) for c in casos] and 0 < sum(veredictos) < len(casos)
 
 
 def test_si_falla_la_api_el_trabajo_falla(monkeypatch, capsys):

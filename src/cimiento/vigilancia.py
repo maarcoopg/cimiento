@@ -20,6 +20,8 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
+from itertools import pairwise
+from pathlib import Path
 
 API = "https://api.github.com"
 REPO_PUBLICO = "maarcoopg/cimiento-publico"
@@ -29,29 +31,89 @@ ETIQUETA = "pipeline-fallo"
 MARCA = "<!-- cimiento:vigilancia -->"
 MAX_HORAS = 36
 MAX_BYTES = 100_000
-RE_UTC = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
+
+MARGEN_RELOJ = dt.timedelta(minutes=10)
+AUTOR = "github-actions[bot]"
+ESQUEMA = Path(__file__).resolve().parents[2] / "contracts" / "estado" / "v1" / "estado.schema.json"
+TIPOS = {"object": dict, "array": list, "string": str, "integer": int, "boolean": bool, "null": type(None)}
+ANOTACIONES = {"$schema", "$defs", "title", "description"}
 
 # (método, url, cuerpo) -> (código HTTP, cuerpo). Código 0: no hubo respuesta.
 Peticion = Callable[[str, str, dict | None], tuple[int, bytes]]
+
+
+def cumple(x, esquema: dict, raiz: dict) -> bool:
+    """Valida contra el subconjunto de JSON Schema que usa el contrato (aquí no se instala jsonschema)."""
+    if "type" in esquema:
+        tipo = TIPOS[esquema["type"]]
+        if not isinstance(x, tipo) or (tipo is int and isinstance(x, bool)):
+            return False
+    for clave, v in esquema.items():
+        match clave:
+            case "const":
+                bien = type(x) is type(v) and x == v
+            case "enum":
+                bien = x in v
+            case "pattern":
+                bien = "\n" not in x and re.search(v, x) is not None
+            case "minimum":
+                bien = x >= v
+            case "maxItems":
+                bien = len(x) <= v
+            case "items":
+                bien = all(cumple(e, v, raiz) for e in x)
+            case "required":
+                bien = set(v) <= set(x)
+            case "properties":
+                bien = all(cumple(x[k], s, raiz) for k, s in v.items() if k in x)
+            case "additionalProperties" if v is False:
+                bien = set(x) <= set(esquema["properties"])
+            case "anyOf":
+                bien = any(cumple(x, s, raiz) for s in v)
+            case "$ref":
+                bien = cumple(x, raiz["$defs"][v.removeprefix("#/$defs/")], raiz)
+            case "type":
+                bien = True
+            case _ if clave in ANOTACIONES:
+                bien = True
+            case _:
+                raise NotImplementedError(f"regla del contrato sin implementar: {clave}")
+        if not bien:
+            return False
+    return True
+
+
+def _fechas_coherentes(doc: dict, ahora: dt.datetime) -> bool:
+    """Fechas que existen, ninguna futura y días consecutivos. Lanza ValueError si alguna no existe."""
+    limite = ahora + MARGEN_RELOJ
+    generado = dt.datetime.fromisoformat(doc["generado_utc"])
+    exito = dt.datetime.fromisoformat(doc["ultimo_exito_utc"] or doc["generado_utc"])
+    dias = [dt.date.fromisoformat(d["fecha"]) for d in doc["dias"]]
+    fuente = [dt.date.fromisoformat(doc["fecha_fuente"])] if doc["fecha_fuente"] else []
+    return (
+        max(generado, exito) <= limite
+        and exito <= generado + MARGEN_RELOJ
+        and all(f <= limite.date() for f in dias + fuente)
+        and all(b - a == dt.timedelta(days=1) for a, b in pairwise(dias))
+    )
 
 
 def evaluar(codigo: int, cuerpo: bytes, ahora: dt.datetime) -> str | None:
     """Motivo del fallo, o None si todo va bien. Nunca copia texto del fichero: solo fechas validadas."""
     if codigo != 200:
         return f"No se ha podido leer `estado.json` (HTTP {codigo or 'sin respuesta'})."
+    esquema = json.loads(ESQUEMA.read_text(encoding="utf-8"))
     try:
         doc = json.loads(cuerpo)
-        exito = doc["ultimo_exito_utc"]
-        if doc["esquema"] != 1 or not (exito is None or RE_UTC.fullmatch(exito)):
-            raise ValueError
-        momento = dt.datetime.fromisoformat(exito) if exito else None
-    except (ValueError, KeyError, TypeError):
-        return "`estado.json` está corrupto o no tiene el formato esperado."
-    if momento is None:
+        valido = cumple(doc, esquema, esquema) and _fechas_coherentes(doc, ahora)
+    except (ValueError, RecursionError):  # RecursionError: JSON con miles de niveles
+        valido = False
+    if not valido:
+        return "`estado.json` está corrupto o no cumple su contrato."
+    exito = doc["ultimo_exito_utc"]
+    if exito is None:
         return "`estado.json` todavía no registra ninguna ejecución completa con éxito."
-    if momento > ahora + dt.timedelta(hours=1):
-        return "`estado.json` está corrupto: la fecha del último éxito es futura."
-    if ahora - momento > dt.timedelta(hours=MAX_HORAS):
+    if ahora - dt.datetime.fromisoformat(exito) > dt.timedelta(hours=MAX_HORAS):
         return f"El último éxito es de {exito}, hace más de {MAX_HORAS} h."
     return None
 
@@ -64,8 +126,20 @@ def _api(pedir: Peticion, metodo: str, ruta: str, cuerpo: dict | None = None):
 
 
 def abiertos(pedir: Peticion, repo: str) -> list[int]:
-    res = _api(pedir, "GET", f"repos/{repo}/issues?state=open&labels={ETIQUETA}&per_page=100")
-    return [i["number"] for i in res if "pull_request" not in i and MARCA in (i.get("body") or "")]
+    """Issues propios: con la marca y escritos por el workflow. Cualquiera puede copiar la marca en el suyo."""
+    res, pagina = [], 1
+    while True:
+        lote = _api(pedir, "GET", f"repos/{repo}/issues?state=open&labels={ETIQUETA}&per_page=100&page={pagina}")
+        res += [
+            i["number"]
+            for i in lote
+            if "pull_request" not in i
+            and MARCA in (i.get("body") or "")
+            and (i.get("user") or {}).get("login") == AUTOR
+        ]
+        if len(lote) < 100:
+            return res
+        pagina += 1
 
 
 def vigilar(pedir: Peticion, repo: str, ahora: dt.datetime, activa: bool = False) -> str:
