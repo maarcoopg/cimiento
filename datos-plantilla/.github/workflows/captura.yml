@@ -1,0 +1,118 @@
+# Captura diaria de OpenRTA. Este fichero va en el repo PRIVADO de datos (cimiento-datos),
+# no en el repo de código: copiarlo a .github/workflows/captura.yml de ese repo.
+# Sin secretos: el código público se descarga sin token y el commit se hace con el
+# GITHUB_TOKEN del propio workflow.
+name: captura-diaria
+
+on:
+  schedule:
+    # 14:00 UTC. La fuente regenera el fichero hacia las 12:20 UTC (observado el 14/12/2026),
+    # aunque no todos los días cambia su contenido.
+    - cron: "0 14 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Un solo escritor: una ejecución nueva espera a la anterior, nunca la cancela.
+concurrency:
+  group: captura-openrta
+  cancel-in-progress: false
+
+jobs:
+  capturar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Repo de datos
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: datos
+          fetch-depth: 1
+
+      # Nunca se ejecuta `main` mutable del código: solo el commit revisado que fija codigo.ref.
+      - name: Leer la versión revisada del código (codigo.ref)
+        id: ref
+        run: |
+          sha="$(tr -d '[:space:]' < datos/codigo.ref)"
+          if ! printf '%s' "$sha" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::codigo.ref debe contener un SHA de 40 caracteres hexadecimales"; exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Código público en ese commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: maarcoopg/cimiento
+          ref: ${{ steps.ref.outputs.sha }}
+          path: codigo
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Instalar (dependencias con hashes; el paquete sin dependencias)
+        run: |
+          python -m pip install --require-hashes -r codigo/requirements/captura.lock
+          python -m pip install --no-deps --no-build-isolation -e ./codigo
+
+      - name: Traer la rama geo
+        id: geo
+        working-directory: datos
+        # Se anota el SHA remoto observado para el push con --force-with-lease. Si la rama existe
+        # y no se puede traer, se aborta: seguir crearía una rama geo nueva sin las anteriores.
+        run: |
+          set +e
+          remoto="$(git ls-remote --exit-code --heads origin geo)"
+          rc=$?
+          set -e
+          if [ "$rc" -eq 0 ]; then
+            echo "remoto=$(printf '%s' "$remoto" | cut -f1)" >> "$GITHUB_OUTPUT"
+            git fetch --depth=1 origin '+refs/heads/geo:refs/heads/geo'
+          elif [ "$rc" -eq 2 ]; then
+            echo "remoto=" >> "$GITHUB_OUTPUT"
+            echo "La rama geo aún no existe; se creará."
+          else
+            echo "::error::No se pudo consultar la rama geo (código $rc)"; exit 1
+          fi
+
+      - name: Capturar
+        id: captura
+        run: |
+          set +e
+          python -m cimiento capturar --datos datos
+          echo "codigo=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Guardar en el repo de datos
+        # También si la captura falla: el registro de la ejecución (ops/) debe quedar.
+        if: always() && steps.captura.outcome != 'skipped'
+        working-directory: datos
+        env:
+          GEO_REMOTO: ${{ steps.geo.outputs.remoto }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nada nuevo en main."
+          else
+            git commit -q -m "captura $(date -u +%F) (ejecución ${{ github.run_id }})"
+          fi
+          # Un único push atómico: main avanza (sin forzar) y geo se reemplaza solo si en el remoto
+          # sigue el commit que se leyó al empezar; si algo no cuadra, no se actualiza ninguna.
+          refs=("HEAD:refs/heads/main")
+          lease=()
+          if git rev-parse --verify --quiet refs/heads/geo > /dev/null; then
+            refs+=("refs/heads/geo:refs/heads/geo")
+            lease=("--force-with-lease=refs/heads/geo:${GEO_REMOTO}")
+          fi
+          git push --atomic "${lease[@]}" origin "${refs[@]}"
+
+      - name: Resultado
+        run: |
+          case "${{ steps.captura.outputs.codigo }}" in
+            0) echo "Captura correcta o sin cambios." ;;
+            3) echo "::error::Captura en cuarentena: revisar quarantine/ y ops/pipeline_runs.jsonl"; exit 1 ;;
+            *) echo "::error::La captura ha fallado: revisar ops/pipeline_runs.jsonl"; exit 1 ;;
+          esac

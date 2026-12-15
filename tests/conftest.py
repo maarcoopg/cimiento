@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -15,14 +16,14 @@ CELDAS_BASE = {
     (6401, "CARMONA", 46, "Vivienda de uso turístico"): 3,
 }
 # PII ficticia: los tests comprueban que nunca llega a las salidas ni a los logs.
-EMAIL_FALSO = "titular.ficticio@ejemplo.es"
+EMAIL_FALSO = "titular.ficticio@example.com"
 TELEFONO_FALSO = "600111222"
 
 
 def fila(i: int, mun_id: int, mun: str, tipo_id: int, tipo: str, provincia: int = 11) -> dict:
     return {
         "id": 900000 + i,
-        "registration_code": f"VUT/SE/{i:05d}",
+        "registration_code": f"VUT/XX/{i:05d}",
         "registration_date": "20200115",
         "activity_start_date": None,
         "object_type_id": tipo_id,
@@ -94,3 +95,11 @@ def sin_red(monkeypatch):
 @pytest.fixture
 def fuente_sintetica(tmp_path: Path) -> Path:
     return escribir_json(tmp_path / "openrta.json", generar_filas())
+
+
+@pytest.fixture
+def datos(tmp_path: Path) -> Path:
+    d = tmp_path / "cimiento-datos"
+    d.mkdir()
+    subprocess.run(["git", "init", "-q", str(d)], check=True)
+    return d

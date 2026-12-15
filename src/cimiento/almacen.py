@@ -1,0 +1,213 @@
+"""Repositorio de datos (privado): estructura, revisiones inmutables y promoción atómica.
+
+Estructura:
+    bronze/openrta/capture_date=YYYY-MM-DD/rev=NN/{openrta.parquet, manifest.json}
+    quarantine/openrta/capture_date=YYYY-MM-DD/rev=NN/{openrta.parquet, manifest.json}
+    ops/pipeline_runs.jsonl
+    .staging/                       (ignorado por git: temporales y cerrojo)
+
+Reglas:
+- Una captura solo «existe» si su directorio tiene `manifest.json`, que se escribe lo último.
+- Nunca se sobrescribe una revisión: cada ejecución usa el siguiente `rev` libre de esa fecha
+  (la numeración es común a bronce y cuarentena).
+- Un directorio de revisión sin manifiesto es una promoción interrumpida: la siguiente
+  ejecución lo aparta a `.staging/incompletas/` (nunca fue visible).
+"""
+
+from __future__ import annotations
+
+import contextlib
+import json
+import os
+import re
+import shutil
+from collections.abc import Iterator
+from dataclasses import dataclass
+from pathlib import Path
+
+from cimiento.errores import ErrorCaptura
+
+FUENTE = "openrta"
+ZONAS = {"bronze": Path("bronze") / FUENTE, "quarantine": Path("quarantine") / FUENTE}
+RE_FECHA = re.compile(r"^capture_date=(\d{4}-\d{2}-\d{2})$")
+RE_REV = re.compile(r"^rev=(\d+)$")
+MANIFIESTO = "manifest.json"
+GITIGNORE_DATOS = ".staging/\n*.tmp\n"
+
+
+@dataclass(frozen=True)
+class Captura:
+    zona: str
+    fecha: str
+    rev: int
+    ruta: Path
+
+    @property
+    def manifiesto(self) -> dict:
+        return json.loads((self.ruta / MANIFIESTO).read_text(encoding="utf-8"))
+
+
+def ruta_relativa(zona: str, fecha: str, rev: int) -> Path:
+    return ZONAS[zona] / f"capture_date={fecha}" / f"rev={rev:02d}"
+
+
+class CerrojoOcupado(ErrorCaptura):
+    pass
+
+
+class Almacen:
+    def __init__(self, raiz: Path):
+        self.raiz = Path(raiz).resolve()
+        self.staging = self.raiz / ".staging"
+        self.runs = self.raiz / "ops" / "pipeline_runs.jsonl"
+
+    def preparar(self) -> None:
+        self.raiz.mkdir(parents=True, exist_ok=True)
+        self.staging.mkdir(exist_ok=True)
+        gi = self.raiz / ".gitignore"
+        actual = gi.read_text(encoding="utf-8") if gi.exists() else ""
+        if ".staging/" not in actual.splitlines():
+            gi.write_text(
+                actual + ("" if actual.endswith("\n") or not actual else "\n") + GITIGNORE_DATOS,
+                encoding="utf-8",
+                newline="\n",
+            )
+
+    @contextlib.contextmanager
+    def cerrojo(self) -> Iterator[None]:
+        """Un solo escritor también en local (en Actions lo garantiza `concurrency`)."""
+        ruta = self.staging / "captura.lock"
+        try:
+            fd = os.open(ruta, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError as e:
+            raise CerrojoOcupado(
+                "E_CERROJO", "hay otra captura en curso (.staging/captura.lock); si no es así, borra ese fichero"
+            ) from e
+        try:
+            os.write(fd, str(os.getpid()).encode())
+            os.close(fd)
+            yield
+        finally:
+            ruta.unlink(missing_ok=True)
+
+    # ---- lectura -------------------------------------------------------------------------
+
+    def _directorios_rev(self, zona: str) -> Iterator[tuple[str, int, Path]]:
+        base = self.raiz / ZONAS[zona]
+        if not base.is_dir():
+            return
+        for d_fecha in base.iterdir():
+            m = RE_FECHA.match(d_fecha.name)
+            if not (m and d_fecha.is_dir()):
+                continue
+            for d_rev in d_fecha.iterdir():
+                r = RE_REV.match(d_rev.name)
+                if r and d_rev.is_dir():
+                    yield m.group(1), int(r.group(1)), d_rev
+
+    def capturas(self, zona: str) -> list[Captura]:
+        """Capturas visibles (con manifiesto) de una zona, en orden cronológico."""
+        res = [Captura(zona, f, r, d) for f, r, d in self._directorios_rev(zona) if (d / MANIFIESTO).is_file()]
+        return sorted(res, key=lambda c: (c.fecha, c.rev))
+
+    def ultimas_validas(self, n: int) -> list[Captura]:
+        return self.capturas("bronze")[-n:] if n > 0 else []
+
+    def captura(self, zona: str, fecha: str, rev: int) -> Captura | None:
+        d = self.raiz / ruta_relativa(zona, fecha, rev)
+        return Captura(zona, fecha, rev, d) if (d / MANIFIESTO).is_file() else None
+
+    def captura_por_ruta(self, ruta: str) -> Captura | None:
+        partes = ruta.split("/")
+        zona = next((z for z, base in ZONAS.items() if ruta.startswith(base.as_posix() + "/")), None)
+        if zona is None or len(partes) < 2:
+            return None
+        mf, mr = RE_FECHA.match(partes[-2]), RE_REV.match(partes[-1])
+        return self.captura(zona, mf.group(1), int(mr.group(1))) if mf and mr else None
+
+    def leer_ejecuciones(self) -> list[dict]:
+        if not self.runs.is_file():
+            return []
+        res = []
+        for linea in self.runs.read_text(encoding="utf-8").splitlines():
+            try:
+                res.append(json.loads(linea))
+            except json.JSONDecodeError:
+                continue
+        return res
+
+    def observaciones_efectivas(self, n: int) -> list[Captura]:
+        """Una observación válida por fecha, las `n` fechas más recientes.
+
+        La observación de una fecha es su última revisión válida; si ese día no hubo revisión
+        nueva pero una ejecución registró «sin_cambios» frente a una captura válida, cuenta la
+        captura que repite (PLAN §2.1: los días sin observación válida son desconocidos).
+        """
+        por_fecha: dict[str, Captura] = {}
+        for c in self.capturas("bronze"):
+            por_fecha[c.fecha] = c  # en orden: se queda la última rev del día
+        for r in self.leer_ejecuciones():
+            fecha, ref = r.get("capture_date"), r.get("igual_a")
+            if r.get("estado") == "sin_cambios" and fecha and ref and fecha not in por_fecha:
+                c = self.captura_por_ruta(ref)
+                if c is not None and c.zona == "bronze":
+                    por_fecha[fecha] = c
+        return [por_fecha[f] for f in sorted(por_fecha)[-n:]] if n > 0 else []
+
+    def siguiente_rev(self, fecha: str) -> int:
+        usados = [r for zona in ZONAS for f, r, _ in self._directorios_rev(zona) if f == fecha]
+        return max(usados) + 1 if usados else 0
+
+    # ---- escritura -----------------------------------------------------------------------
+
+    def barrer_incompletas(self) -> list[str]:
+        """Aparta revisiones sin manifiesto (promociones interrumpidas). Devuelve sus rutas relativas."""
+        apartadas = []
+        for zona in ZONAS:
+            for _f, _r, d in list(self._directorios_rev(zona)):
+                if not (d / MANIFIESTO).is_file():
+                    rel = d.relative_to(self.raiz).as_posix()
+                    destino = self.staging / "incompletas" / rel.replace("/", "__")
+                    destino.parent.mkdir(parents=True, exist_ok=True)
+                    if destino.exists():
+                        shutil.rmtree(destino)
+                    os.replace(d, destino)
+                    apartadas.append(rel)
+        return apartadas
+
+    def nuevo_staging(self, nombre: str) -> Path:
+        d = self.staging / nombre
+        d.mkdir(parents=True, exist_ok=False)
+        return d
+
+    def promover(self, staging: Path, zona: str, fecha: str, rev: int, manifiesto: dict) -> Path:
+        """Mueve el directorio preparado a su ruta final y escribe el manifiesto al final.
+
+        `os.replace` de un directorio es atómico dentro del mismo sistema de ficheros; hasta que
+        aparece el manifiesto la revisión no es visible para ningún lector.
+        """
+        final = self.raiz / ruta_relativa(zona, fecha, rev)
+        if final.exists():
+            raise FileExistsError(f"la revisión {ruta_relativa(zona, fecha, rev).as_posix()} ya existe")
+        final.parent.mkdir(parents=True, exist_ok=True)
+        os.replace(staging, final)
+        try:
+            self._escribir_manifiesto(final, manifiesto)
+        except BaseException:
+            # Sin manifiesto la revisión no es visible; se devuelve a staging para que no
+            # quede un directorio a medias en el árbol que se versiona.
+            (final / (MANIFIESTO + ".tmp")).unlink(missing_ok=True)
+            os.replace(final, staging)
+            raise
+        return final
+
+    def _escribir_manifiesto(self, destino: Path, manifiesto: dict) -> None:
+        tmp = destino / (MANIFIESTO + ".tmp")
+        tmp.write_text(json.dumps(manifiesto, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+        os.replace(tmp, destino / MANIFIESTO)
+
+    def registrar_ejecucion(self, registro: dict) -> None:
+        self.runs.parent.mkdir(parents=True, exist_ok=True)
+        linea = json.dumps(registro, ensure_ascii=False, sort_keys=True)
+        with open(self.runs, "a", encoding="utf-8", newline="\n") as f:
+            f.write(linea + "\n")

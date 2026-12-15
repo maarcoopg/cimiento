@@ -29,7 +29,7 @@ PII: **sí** = dato personal o de contacto; **potencial** = puede señalar a una
 ### Identidad y fechas
 | Columna | Tipo | Significado | % vacío | Uso | PII |
 |---|---|---|---|---|---|
-| `registration_code` | texto | Código de inscripción en el RTA, p. ej. `VUT/SE/12345`: prefijo de tipo, provincia y número correlativo | 0 | B, G | potencial |
+| `registration_code` | texto | Código de inscripción en el RTA, p. ej. `VUT/SE/NNNNN`: prefijo de tipo, provincia y número correlativo | 0 | B, G | potencial |
 | `id` | entero | Identificador interno del registro | 0 | B, G | potencial |
 | `registration_date` | texto `AAAAMMDD` → fecha | Fecha de inscripción | 0 | B | no |
 | `activity_start_date` | texto `AAAAMMDD` → fecha | Fecha de inicio de actividad | ~0 | B | no |

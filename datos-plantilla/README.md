@@ -1,0 +1,58 @@
+# Plantilla del repositorio privado de datos (`cimiento-datos`)
+
+Estos ficheros no se usan en el repo de código: se copian al repositorio **privado** de datos, donde vive la captura diaria (decisión D2 en `docs/decisiones.md`).
+
+| Fichero | Destino en `cimiento-datos` |
+|---|---|
+| `.github/workflows/captura.yml` | `.github/workflows/captura.yml` |
+| `.gitignore` | `.gitignore` (la propia captura lo crea si falta) |
+| `.gitattributes` | `.gitattributes` (finales de línea LF, Parquet binario) |
+| — | `codigo.ref`: SHA del commit revisado del repo de código que ejecuta el workflow (ver abajo) |
+
+## Estructura que genera la captura
+
+```
+bronze/openrta/capture_date=AAAA-MM-DD/rev=NN/{openrta.parquet, manifest.json}   capturas válidas (inmutables)
+quarantine/openrta/capture_date=AAAA-MM-DD/rev=NN/{openrta.parquet, manifest.json}   capturas apartadas, con motivos
+ops/pipeline_runs.jsonl        una línea por ejecución (estado, recuentos, hashes, versiones; sin filas)
+rama geo (huérfana)            geo/capture_date=.../rev=NN/geo.parquet: coordenadas, últimas 90 capturas
+```
+
+- Una captura solo existe si tiene `manifest.json` (se escribe lo último).
+- Una re-ejecución el mismo día con una fuente distinta crea `rev` nueva; si la fuente y la versión de procesamiento no han cambiado se registra `sin_cambios` y no se crea nada. Si coinciden con una captura en cuarentena, la ejecución sigue en cuarentena (salida 3) hasta liberarla.
+- La rama `geo` se reescribe como un único commit en cada ejecución (capturas nuevas, reparación de la última válida, caducidad a 90 días) y se sube en el mismo push atómico que `main`, con `--force-with-lease` sobre el SHA remoto leído al empezar. Los commits antiguos quedan inalcanzables y GitHub los purga a su ritmo.
+
+## Liberar una cuarentena
+
+Tras revisar el motivo (`quarantine/.../manifest.json`), si el cambio es real:
+
+```bash
+python -m cimiento liberar-cuarentena --datos . --fecha AAAA-MM-DD --rev NN --motivo "explicación breve"
+```
+
+Crea una revisión válida nueva con `liberada_de` y el motivo, deja la cuarentena intacta y registra la liberación en `ops/pipeline_runs.jsonl`. Después, commit y push de `main` y `geo` (mismo comando atómico que el workflow).
+
+## Puesta en marcha
+
+1. Crear el repositorio privado `cimiento-datos` (vacío) en GitHub.
+2. Escribir en `codigo.ref` el SHA del commit de `main` del repo de código que se quiere ejecutar y hacer commit.
+3. Subir el repo local ya inicializado: `git remote add origin <url>`, `git push -u origin main` y `git push origin geo`.
+4. Comprobar en *Settings > Actions > General* que los workflows pueden usar el `GITHUB_TOKEN` con escritura (el workflow pide `contents: write`).
+5. Lanzar una vez a mano (*Actions > captura-diaria > Run workflow*) y revisar `ops/pipeline_runs.jsonl`.
+
+## Qué código se ejecuta (`codigo.ref`)
+
+El workflow nunca ejecuta la rama `main` del repo de código tal como esté: lee `codigo.ref` (un SHA de 40 caracteres) y descarga exactamente ese commit de `maarcoopg/cimiento`, que debe ser público. Así un cambio en el código no llega a la captura hasta que alguien lo revisa y lo fija aquí.
+
+Tras cada fusión revisada en el repo de código:
+
+```bash
+git -C ../cimiento rev-parse origin/main > codigo.ref   # o copiar el SHA desde GitHub
+git add codigo.ref && git commit -m "código: fijar <sha corto>" && git push
+```
+
+Las dependencias se instalan desde `requirements/captura.lock` del propio commit, con `--require-hashes`. Si cambia el nombre del repo de código, actualizar `repository:` en el workflow.
+
+## Códigos de salida
+
+`0` correcta o sin cambios · `3` cuarentena (el job falla para que llegue el aviso por correo) · `1` error.

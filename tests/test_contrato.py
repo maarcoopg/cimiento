@@ -52,7 +52,7 @@ def test_perfil_solo_agregados(fuente_sintetica):
     assert p["sevilla"]["provincia_filas"] == 198
     texto = json.dumps(p, default=str)
     assert EMAIL_FALSO not in texto and TELEFONO_FALSO not in texto
-    assert "VUT/SE/0" not in texto  # ningún código de registro en el informe
+    assert "VUT/XX/0" not in texto  # ningún código de registro en el informe
 
 
 def test_cli_perfilar_local(fuente_sintetica, tmp_path):

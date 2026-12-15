@@ -9,6 +9,8 @@ from pathlib import Path
 import duckdb
 import requests
 
+from cimiento.errores import ErrorCaptura
+
 CHUNK = 1 << 20
 URL_ULTIMA_ACTUALIZACION = "https://datos.juntadeandalucia.es/api/v0/openrta/search/lastUpdateData"
 URL_RECUENTO = "https://datos.juntadeandalucia.es/api/v0/openrta/count"
@@ -33,7 +35,7 @@ def descargar(url: str, destino: Path, reintentos: int = 3, espera_s: float = 20
             ultimo_error = e
             if intento < reintentos:
                 time.sleep(espera_s * intento)
-    raise RuntimeError(f"descarga fallida tras {reintentos} intentos: {type(ultimo_error).__name__}")
+    raise ErrorCaptura("E_DESCARGA", f"descarga fallida tras {reintentos} intentos ({type(ultimo_error).__name__})")
 
 
 def _descargar_una_vez(url: str, destino: Path) -> dict:
@@ -56,12 +58,22 @@ def _descargar_una_vez(url: str, destino: Path) -> dict:
             "etag": (cab.get("ETag") or "").strip('"') or None,
             "content_length": int(cab["Content-Length"]) if cab.get("Content-Length") else None,
             "content_type": cab.get("Content-Type"),
+            "content_encoding": cab.get("Content-Encoding"),
         }
-    if meta["content_length"] is not None and meta["content_length"] != n:
+    # Content-Length mide los bytes transmitidos; si hay compresión HTTP, requests entrega los
+    # bytes descomprimidos y la comparación no tiene sentido (solo se compara sin codificación).
+    if comparar_longitud(meta["content_length"], meta["content_encoding"], n) is False:
         raise OSError("tamaño recibido distinto de Content-Length")
     meta["bytes_recibidos"] = n
     meta["sha256"] = h.hexdigest()
     return meta
+
+
+def comparar_longitud(content_length: int | None, content_encoding: str | None, recibidos: int) -> bool | None:
+    """True/False si se puede comparar; None si no aplica (sin cabecera o con compresión)."""
+    if content_length is None or (content_encoding or "identity").strip().lower() != "identity":
+        return None
+    return content_length == recibidos
 
 
 def consultar_json(url: str, reintentos: int = 3) -> dict | int | None:

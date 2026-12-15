@@ -2,11 +2,16 @@
 PY ?= .venv/bin/python
 DATOS ?= ../cimiento-datos
 
-.PHONY: instalar lint formato test captura docker-test
+.PHONY: instalar bloquear lint formato test captura docker-test
 
 instalar:
 	python -m venv .venv
-	$(PY) -m pip install -e ".[dev]"
+	$(PY) -m pip install --require-hashes -r requirements/dev.lock
+	$(PY) -m pip install --no-deps --no-build-isolation -e .
+
+bloquear:
+	uv pip compile pyproject.toml --extra build --generate-hashes --python-version 3.13 --universal -o requirements/captura.lock
+	uv pip compile pyproject.toml --extra dev --extra build --generate-hashes --python-version 3.13 --universal -o requirements/dev.lock
 	$(PY) -m pre_commit install
 
 lint:

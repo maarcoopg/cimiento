@@ -56,20 +56,22 @@ def comprobar_columnas(presentes: dict[str, str], contrato: dict) -> dict:
     }
 
 
+def expresion_columna(c: str, spec: dict) -> str:
+    """Expresión SQL que convierte la columna de origen al tipo del bronce (nulo si no convierte)."""
+    t = spec["type"]
+    if t == "DATE":
+        return f"try_strptime(cast(\"{c}\" as varchar), '{spec['format']}')::date"
+    if t == "DOUBLE":
+        return f"try_cast(replace(cast(\"{c}\" as varchar), ',', '.') as double)"
+    return f'try_cast("{c}" as {t})'
+
+
 def expresion_select(cols: dict, presentes: set[str] | None = None) -> str:
     """SELECT de la lista blanca con los tipos del bronce.
 
-    Si `presentes` se indica, se omiten las columnas que no existan (solo para cuarentena).
+    Si `presentes` se indica, se omiten las columnas que no existan (para poder archivar en
+    cuarentena una fuente a la que le falta alguna columna).
     """
-    partes = []
-    for c, spec in cols.items():
-        if presentes is not None and c not in presentes:
-            continue
-        t = spec["type"]
-        if t == "DATE":
-            partes.append(f'try_strptime(cast("{c}" as varchar), \'{spec["format"]}\')::date as "{c}"')
-        elif t == "DOUBLE":
-            partes.append(f"try_cast(replace(cast(\"{c}\" as varchar), ',', '.') as double) as \"{c}\"")
-        else:
-            partes.append(f'try_cast("{c}" as {t}) as "{c}"')
-    return ", ".join(partes)
+    return ", ".join(
+        f'{expresion_columna(c, spec)} as "{c}"' for c, spec in cols.items() if presentes is None or c in presentes
+    )
