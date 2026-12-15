@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <!-- comun -->
+    <title>Metodología: Cimiento</title>
+    <meta name="description" content="Qué es una baja inferida, por qué se ocultan valores, qué sesgos tienen los datos, privacidad y licencias." />
+    <meta property="og:title" content="Metodología: Cimiento" />
+    <meta property="og:description" content="Qué es una baja inferida, por qué se ocultan valores, qué sesgos tienen los datos, privacidad y licencias." />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="es_ES" />
+    <script type="module" src="/src/paginas/metodologia.ts"></script>
+  </head>
+  <body>
+    <!-- cabecera -->
+    <main id="contenido" class="pagina">
+      <h1>Metodología</h1>
+      <p class="entrada">Qué significan las cifras, cómo se obtienen y qué no se puede concluir con ellas.</p>
+      <div class="metodo-caja">
+        <nav class="indice" aria-label="En esta página">
+          <ul>
+            <li><a href="#que-se-cuenta">Qué se cuenta</a></li>
+            <li><a href="#baja-inferida">Altas y bajas</a></li>
+            <li><a href="#valores-ocultos">Valores ocultos</a></li>
+            <li><a href="#serie-registral">Serie registral</a></li>
+            <li><a href="#privacidad">Privacidad</a></li>
+            <li><a href="#limites">Límites</a></li>
+            <li><a href="#licencias">Licencias</a></li>
+          </ul>
+        </nav>
+        <div class="prosa">
+          <section id="que-se-cuenta">
+            <h2>Qué se cuenta</h2>
+            <p>
+              Viviendas de uso turístico de Sevilla capital inscritas en el Registro de Turismo de Andalucía, y las
+              plazas que declaran. No se cuentan hoteles, apartamentos turísticos ni otros municipios. Tampoco las
+              viviendas que se alquilan sin estar inscritas.
+            </p>
+            <p>
+              Cada día se descarga el registro completo. El dato de un mes es el de su última copia válida. Un mes
+              <strong>provisional</strong> sigue abierto y puede cambiar. Un mes <strong>parcial</strong> ya había
+              empezado cuando se hizo la primera copia: es el caso de diciembre de 2026.
+            </p>
+          </section>
+          <section id="baja-inferida">
+            <h2>Altas observadas y bajas inferidas</h2>
+            <p>
+              El registro no avisa de las bajas. Simplemente, una vivienda deja de aparecer. Puede ser una baja real,
+              pero también un fallo de la fuente que dura un par de días.
+            </p>
+            <p>
+              Por eso Cimiento habla de <strong>baja inferida</strong>: la vivienda falta en tres observaciones válidas
+              seguidas. Se fecha en la primera ausencia y hasta la tercera no se da por hecha. Mientras tanto es una
+              ausencia sin confirmar, que no está ni en el total ni en las bajas.
+            </p>
+            <figure class="ausencias">
+              <ol aria-label="Ejemplo de baja inferida en seis días">
+                <li class="visto"><strong>Día 1</strong> Aparece</li>
+                <li class="visto"><strong>Día 2</strong> Aparece</li>
+                <li class="falta"><strong>Día 3</strong> Falta</li>
+                <li class="nulo"><strong>Día 4</strong> Sin copia</li>
+                <li class="falta"><strong>Día 5</strong> Falta</li>
+                <li class="falta"><strong>Día 6</strong> Falta</li>
+              </ol>
+              <figcaption>
+                Ejemplo: el día 6 se infiere la baja, con fecha del día 3. El día sin copia no cuenta a favor ni en
+                contra.
+              </figcaption>
+            </figure>
+            <p>
+              Un <strong>alta observada</strong> es una vivienda que aparece por primera vez después de la primera copia.
+              Todo lo que ya estaba el 14 de diciembre de 2026 es la carga inicial y no cuenta como alta.
+            </p>
+            <p>
+              La variación del total no tiene por qué coincidir con altas menos bajas: hay viviendas que reaparecen y
+              otras que cambian de tipo o de municipio. Esos movimientos no se publican.
+            </p>
+          </section>
+          <section id="valores-ocultos">
+            <h2>Por qué hay valores ocultos</h2>
+            <p>
+              Decir que en un barrio hay una sola vivienda turística casi equivale a señalarla. Por eso no se publica
+              ningún grupo de menos de 5, tampoco cuando son cero.
+            </p>
+            <p>
+              No basta con ocultar los pequeños: si solo faltara uno, se obtendría restando del total. Se ocultan además
+              otros barrios mayores para que la resta no funcione, y no se dice cuál es cuál. Antes de publicar, un
+              programa intenta deducir los valores ocultos con todo lo demás. Si lo consigue con alguno, la edición no
+              sale.
+            </p>
+            <dl class="estados">
+              <div><dt><span class="valor">0</span></dt><dd>Cero de verdad. Solo puede verse en las plazas: un cero en viviendas sale como oculto.</dd></div>
+              <div><dt><span class="sin-valor es-suprimido">Oculto</span></dt><dd>Existe un valor y no se publica, por ser menor de 5 o por proteger a otro.</dd></div>
+              <div><dt><span class="sin-valor es-sin_dato">Sin dato</span></dt><dd>No hubo ninguna observación válida ese mes. No se rellena con estimaciones.</dd></div>
+              <div><dt><span class="sin-valor es-no_aplica">No aplica</span></dt><dd>Todavía no puede existir: para confirmar una baja hacen falta varias observaciones.</dd></div>
+            </dl>
+          </section>
+          <section id="serie-registral">
+            <h2>El sesgo de la serie registral</h2>
+            <p>
+              El registro trae la fecha de inscripción de cada vivienda, y con ella se puede dibujar una serie que
+              empieza años atrás. Pero solo incluye las que <strong>siguen inscritas hoy</strong>. Si una se inscribió en
+              2019 y se dio de baja en 2023, no está.
+            </p>
+            <p>
+              Es un sesgo de supervivencia: cuanto más atrás, más viviendas pueden faltar. Por eso esa serie va aparte, no
+              se suma a las altas observadas y no sirve para medir cuánto ha crecido el número de viviendas.
+            </p>
+          </section>
+          <section id="privacidad">
+            <h2>Privacidad</h2>
+            <ul>
+              <li>Nombres de titulares, direcciones, contactos y referencias catastrales se descartan al entrar y no se guardan.</li>
+              <li>Los códigos de registro y las coordenadas pueden señalar a una persona. Viven solo en un almacén privado; las coordenadas, 90 días como máximo.</li>
+              <li>Se publican totales por barrio y mes. Nunca listados, puntos en un mapa ni enlaces a anuncios.</li>
+              <li>La edición es mensual: con una diaria, la resta entre dos días delataría movimientos de una sola vivienda.</li>
+              <li>Esta web no usa cookies ni analítica. Tu navegador descarga los datos desde GitHub, que recibe tu dirección IP como cualquier servidor.</li>
+            </ul>
+          </section>
+          <section id="limites">
+            <h2>Límites</h2>
+            <ul>
+              <li><strong>La historia es corta.</strong> Empieza el 14 de diciembre de 2026. Con pocos meses no se puede hablar de tendencias.</li>
+              <li><strong>Inscrita no significa alquilada.</strong> El registro no dice si una vivienda está en uso, ni cuánto.</li>
+              <li><strong>El barrio sale de la coordenada declarada.</strong> En las copias del 14 y el 15 de diciembre de 2026 se pudo asignar al 99,2 % de las viviendas. El resto no tiene una coordenada útil o cae fuera de los barrios.</li>
+              <li><strong>Un mes publicado puede revisarse</strong>, por ejemplo si se libera una copia que estaba en cuarentena.</li>
+              <li><strong>Ocultar no es blindar.</strong> De un valor oculto se puede estimar un rango, y el registro original es público. El objetivo es que esta web no señale viviendas concretas.</li>
+            </ul>
+          </section>
+          <section id="licencias">
+            <h2>Licencias y atribuciones</h2>
+            <ul>
+              <li>Registro de Turismo de Andalucía (OpenRTA), Junta de Andalucía, <a href="https://creativecommons.org/licenses/by/4.0/deed.es">CC BY 4.0</a>. Datos transformados: filtrados, comparados entre días y agregados.</li>
+              <li>Barrios de Sevilla: IDE.SEVILLA, Gerencia de Urbanismo, Ayuntamiento de Sevilla, <a href="https://creativecommons.org/licenses/by/4.0/deed.es">CC BY 4.0</a>. Datos transformados: contornos simplificados y reproyectados, y tildes añadidas a los nombres.</li>
+            </ul>
+            <p>
+              El detalle técnico, con lo que se garantiza y lo que no, está en las
+              <a href="https://github.com/maarcoopg/cimiento/blob/main/docs/decisiones.md">decisiones del proyecto</a>.
+            </p>
+            <div id="edicion"></div>
+          </section>
+        </div>
+      </div>
+    </main>
+    <!-- pie -->
+  </body>
+</html>

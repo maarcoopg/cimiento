@@ -1,0 +1,20 @@
+{
+  "name": "cimiento-web",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "dev": "vite",
+    "comprobar": "tsc --noEmit",
+    "test": "node --test \"pruebas/*.test.ts\"",
+    "build": "tsc --noEmit && vite build && node scripts/comprobar_dist.mjs",
+    "ejemplo": "vite build --mode ejemplo && vite preview --mode ejemplo"
+  },
+  "devDependencies": {
+    "@fontsource-variable/hepta-slab": "5.3.1",
+    "@fontsource-variable/libre-franklin": "5.3.1",
+    "@types/node": "26.6.12",
+    "typescript": "7.0.2",
+    "vite": "8.4.4"
+  }
+}
