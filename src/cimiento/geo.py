@@ -127,6 +127,30 @@ def reescribir_rama(
     return {"estado": "ok", "rama": rama, "capturas": len(vigentes), "caducadas": n_caducadas, "commit": commit}
 
 
+def fusionar(repo: Path, remota: str, base: str, local: str, rama: str = "geo") -> None:
+    """Deja en la rama el contenido de `remota` más lo que `local` añadió a `base`. Son commits.
+
+    Solo lo añadido: lo que alguien haya borrado en el remoto no puede volver.
+    """
+    remotas, previas, propias = (
+        dict(reversed(x.split("\t", 1)) for x in _git(repo, "ls-tree", "-r", c).splitlines()) if c else {}
+        for c in (remota, base, local)
+    )
+    nuevas = {p: info for p, info in propias.items() if previas.get(p) != info}
+    if any(p in remotas and remotas[p] != info for p, info in nuevas.items()):
+        raise ErrorCaptura("E_GEO", "la rama geo remota ya tiene otras coordenadas para la misma revisión")
+    with tempfile.TemporaryDirectory(prefix="cimiento_geo_") as tmp:
+        env = os.environ | AUTOR | {"GIT_INDEX_FILE": str(Path(tmp) / "index")}
+        _git(repo, "read-tree", remota or "--empty", env=env)
+        for ruta, info in nuevas.items():
+            modo, _tipo, blob = info.split()
+            _git(repo, "update-index", "--add", "--cacheinfo", f"{modo},{blob},{ruta}", env=env)
+        arbol = _git(repo, "write-tree", env=env)
+        n = len({RE_ENTRADA.match(p).groups() for p in {**remotas, **nuevas} if RE_ENTRADA.match(p)})
+        commit = _git(repo, "commit-tree", arbol, "-m", f"geo: {n} capturas", env=env)
+        _git(repo, "update-ref", f"refs/heads/{rama}", commit, env=env)
+
+
 def actualizar_rama_geo(
     repo: Path,
     fichero: Path,

@@ -151,12 +151,6 @@ def orden_sustituir(args: argparse.Namespace) -> int:
     return _ejecutar(lambda: sustituir_revision(args.datos, args.fecha, args.rev, args.motivo))
 
 
-def orden_interrupcion(args: argparse.Namespace) -> int:
-    from cimiento.captura import registrar_interrupcion
-
-    return _ejecutar(lambda: registrar_interrupcion(args.datos))
-
-
 def orden_modelar(args: argparse.Namespace) -> int:
     from cimiento.calidad import modelar
 
@@ -236,9 +230,6 @@ def construir_parser() -> argparse.ArgumentParser:
     p.add_argument("--rev", type=int, required=True, help="revisión válida que pasa a contar")
     p.add_argument("--motivo", required=True, help="por qué se sustituye (queda registrado)")
     p.set_defaults(func=orden_sustituir)
-
-    p = sub.add_parser("registrar-interrupcion", parents=[datos], help="anota una captura que murió sin dejar registro")
-    p.set_defaults(func=orden_interrupcion)
 
     p = sub.add_parser("modelar", parents=[datos], help="dbt build completo; guarda solo el resumen de calidad")
     p.set_defaults(func=orden_modelar)

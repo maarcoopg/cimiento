@@ -34,10 +34,22 @@ jobs:
     timeout-minutes: 45
     outputs:
       codigo: ${{ steps.captura.outputs.codigo }}
+      ejecucion: ${{ steps.inicio.outputs.ejecucion }}
+      inicio: ${{ steps.inicio.outputs.inicio }}
     steps:
+      # Lo primero: si algo falla después, el segundo trabajo sabe qué ejecución anotar.
+      - name: Identificar la ejecución
+        id: inicio
+        run: |
+          {
+            echo "ejecucion=${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+            echo "inicio=$(date -u +%FT%TZ)"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Repo de datos
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: main # no el commit del evento: al relanzar una ejecución antigua sería uno viejo
           path: datos
           fetch-depth: 1
 
@@ -97,37 +109,16 @@ jobs:
           python -m cimiento capturar --datos datos
           echo "codigo=$?" >> "$GITHUB_OUTPUT"
 
-      - name: Anotar la captura si murió sin dejar registro
-        if: always() && steps.captura.outcome != 'skipped'
-        run: |
-          if git -C datos diff --quiet HEAD -- ops/pipeline_runs.jsonl; then
-            python -m cimiento registrar-interrupcion --datos datos
-          fi
-
       - name: Guardar en el repo de datos
-        # También si la captura falla: el registro de la ejecución (ops/) debe quedar.
+        # También si la captura falla: el registro de la ejecución (ops/) debe quedar. Un push atómico de
+        # main y geo; si main ha avanzado, rehace el cambio encima, y si no puede, rama de rescate.
         if: always() && steps.captura.outcome != 'skipped'
-        working-directory: datos
         env:
-          GEO_REMOTO: ${{ steps.geo.outputs.remoto }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          if git diff --cached --quiet; then
-            echo "Nada nuevo en main."
-          else
-            git commit -q -m "captura $(date -u +%F) (ejecución ${{ github.run_id }})"
-          fi
-          # Un único push atómico: main avanza (sin forzar) y geo se reemplaza solo si en el remoto
-          # sigue el commit que se leyó al empezar; si algo no cuadra, no se actualiza ninguna.
-          refs=("HEAD:refs/heads/main")
-          lease=()
-          if git rev-parse --verify --quiet refs/heads/geo > /dev/null; then
-            refs+=("refs/heads/geo:refs/heads/geo")
-            lease=("--force-with-lease=refs/heads/geo:${GEO_REMOTO}")
-          fi
-          git push --atomic "${lease[@]}" origin "${refs[@]}"
+          PYTHONPATH: codigo/src
+          GEO_REMOTA: ${{ steps.geo.outputs.remoto }}
+        run: >-
+          python -m cimiento.subida --datos datos --mensaje captura
+          --ejecucion "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" --geo-remota "$GEO_REMOTA"
 
       - name: Resultado
         run: |
@@ -174,6 +165,16 @@ jobs:
         with:
           python-version: "3.13"
 
+      - name: Anotar la ejecución si no dejó registro
+        id: anotar
+        # Antes de instalar, y sin necesitarlo: cubre que la instalación, la rama geo o el tiempo hayan
+        # fallado. Al relanzar solo este trabajo, `ejecucion` sigue siendo la de la captura.
+        env:
+          PYTHONPATH: codigo/src
+          EJECUCION: ${{ needs.capturar.outputs.ejecucion || format('{0}-{1}', github.run_id, github.run_attempt) }}
+          INICIO: ${{ needs.capturar.outputs.inicio }}
+        run: python -m cimiento.intento --datos datos --ejecucion "$EJECUCION" --inicio "$INICIO"
+
       - name: Instalar (dependencias con hashes; el paquete sin dependencias)
         id: instalar
         run: |
@@ -193,18 +194,12 @@ jobs:
       - name: Guardar el resumen y la edición en el repo de datos
         id: guardar
         # Antes de publicar: no puede salir una edición que no haya quedado registrada aquí.
-        if: ${{ !cancelled() && steps.instalar.outcome == 'success' }}
-        working-directory: datos
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          if git diff --cached --quiet; then
-            echo "Nada que guardar."
-          else
-            git commit -q -m "modelado $(date -u +%F) (ejecución ${{ github.run_id }})"
-            git push origin HEAD:refs/heads/main
-          fi
+        if: ${{ !cancelled() && steps.anotar.outcome == 'success' }}
+        env:
+          PYTHONPATH: codigo/src
+        run: >-
+          python -m cimiento.subida --datos datos --mensaje modelado
+          --ejecucion "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
 
       - name: Aviso si no hay clave de publicación
         if: ${{ !cancelled() && env.HAY_CLAVE != 'true' }}
@@ -212,7 +207,7 @@ jobs:
 
       - name: Preparar y comprobar la publicación
         id: preparar
-        if: ${{ !cancelled() && steps.guardar.outcome == 'success' && env.HAY_CLAVE == 'true' }}
+        if: ${{ !cancelled() && steps.guardar.outcome == 'success' && steps.instalar.outcome == 'success' && env.HAY_CLAVE == 'true' }}
         env:
           GIT_TERMINAL_PROMPT: "0"
         # Aquí todavía no hay clave. Lo que se comprueba es el commit que el paso siguiente sube tal cual.

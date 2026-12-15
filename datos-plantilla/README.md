@@ -24,7 +24,7 @@ rama geo (huérfana)            geo/capture_date=.../rev=NN/geo.parquet: coorden
 
 - Una captura solo existe si tiene `manifest.json` (se escribe lo último).
 - Una re-ejecución el mismo día con una fuente distinta crea `rev` nueva; si la fuente y la versión de procesamiento no han cambiado se registra `sin_cambios` y no se crea nada. Si coinciden con una captura en cuarentena, la ejecución sigue en cuarentena (salida 3) hasta liberarla.
-- La rama `geo` se reescribe como un único commit en cada ejecución (capturas nuevas, reparación de la última válida, caducidad a 90 días) y se sube en el mismo push atómico que `main`, con `--force-with-lease` sobre el SHA remoto leído al empezar. Los commits antiguos quedan inalcanzables y GitHub los purga a su ritmo.
+- La rama `geo` se reescribe como un único commit en cada ejecución (capturas nuevas, reparación de la última válida, caducidad a 90 días) y se sube en el mismo push atómico que `main`, con `--force-with-lease` sobre el SHA remoto leído al empezar. Si alguna de las dos ha cambiado, se combina (`docs/operacion.md`, «Rama de rescate»). Los commits antiguos quedan inalcanzables y GitHub los purga a su ritmo.
 
 - El barrio de los alojamientos de la capital se asigna en cada ejecución, sin guardar coordenadas en `main`. Si falla, la captura sigue siendo válida, queda un aviso en `ops/pipeline_runs.jsonl` y la siguiente ejecución lo repara (margen: los 90 días que duran las coordenadas). A mano: `python -m cimiento asignar-barrios --datos .` y commit.
 

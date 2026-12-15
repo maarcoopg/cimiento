@@ -24,6 +24,7 @@ from __future__ import annotations
 import datetime as dt
 import email.utils
 import json
+import os
 import re
 import secrets
 import shutil
@@ -263,6 +264,8 @@ def capturar(
         "avisos": [],
         "versiones": _versiones(contrato),
     }
+    if run := os.environ.get("GITHUB_RUN_ID"):  # con esto el workflow sabe si su ejecución dejó registro
+        registro["ejecucion"] = f"{run}-{os.environ.get('GITHUB_RUN_ATTEMPT', '1')}"
     alm = Almacen(datos)
     alm.preparar()
     ctx: dict = {"tmpdir": Path(tempfile.mkdtemp(prefix="cimiento_")), "staging": None, "coordenadas": {}}
@@ -546,27 +549,11 @@ def registrar(alm: Almacen, registro: dict) -> dict:
     """Escribe la línea de pipeline_runs (revisada contra PII) y devuelve exactamente esa línea."""
     problemas = privacidad.problemas_registro(registro)
     if problemas:
-        base = ("run_id", "tipo", "inicio_utc", "capture_date", "fin_utc", "duracion_s")
+        base = ("run_id", "ejecucion", "tipo", "inicio_utc", "capture_date", "fin_utc", "duracion_s")
         registro = {k: registro[k] for k in base if k in registro}
         registro |= {"estado": "error", "motivos": [f"E_REDACTADO: el registro contenía {problemas}"]}
     alm.registrar_ejecucion(registro)
     return json.loads(json.dumps(registro, ensure_ascii=False, sort_keys=True))
-
-
-def registrar_interrupcion(datos: Path, *, ahora: dt.datetime | None = None) -> dict:
-    """Línea de error para una captura que murió sin dejar la suya (tiempo agotado, memoria)."""
-    ahora = ahora or dt.datetime.now(dt.UTC)
-    registro = {
-        "run_id": f"{ahora.strftime('%Y%m%dT%H%M%SZ')}-{secrets.token_hex(3)}",
-        "tipo": "captura",
-        "inicio_utc": ahora.isoformat(timespec="seconds"),
-        "capture_date": ahora.strftime("%Y-%m-%d"),
-        "estado": "error",
-        "motivos": ["E_INTERRUMPIDA: la captura terminó sin dejar registro"],
-        "avisos": [],
-        "versiones": _versiones(contrato_mod.cargar_contrato()),
-    }
-    return registrar(Almacen(datos), registro)
 
 
 # ---- decisiones humanas: liberar cuarentenas y sustituir revisiones ---------------------------
