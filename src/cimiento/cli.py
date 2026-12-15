@@ -49,6 +49,41 @@ def orden_perfilar(args: argparse.Namespace) -> int:
     return 0
 
 
+# Códigos de salida de `capturar`: 0 ok o sin cambios, 3 cuarentena, 1 error.
+SALIDA = {"ok": 0, "sin_cambios": 0, "cuarentena": 3, "error": 1}
+
+
+def _imprimir(registro: dict) -> None:
+    """Resumen de la ejecución (el mismo registro de pipeline_runs: sin filas ni códigos)."""
+    sys.stdout.reconfigure(encoding="utf-8")
+    print(json.dumps(registro, ensure_ascii=False, indent=2, default=str))
+
+
+def orden_capturar(args: argparse.Namespace) -> int:
+    from cimiento.captura import capturar
+
+    descargador = consultas = None
+    if args.local:
+        # Fuente local (pruebas o reproceso): sin cabeceras HTTP ni consultas a la API.
+        def descargador(_url, destino):
+            shutil.copyfile(args.local, destino)
+            return {"url": None, "sha256": fuente.sha256_fichero(destino), "bytes_recibidos": destino.stat().st_size}
+
+        def consultas():
+            return {}
+
+    registro = capturar(args.datos, descargador=descargador, consultas=consultas)
+    _imprimir(registro)
+    return SALIDA.get(registro["estado"], 1)
+
+
+def orden_importar_f0(args: argparse.Namespace) -> int:
+    from cimiento.captura import importar_captura_f0
+
+    _imprimir(importar_captura_f0(args.datos, args.desde))
+    return 0
+
+
 def construir_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="cimiento", description=__doc__)
     sub = ap.add_subparsers(dest="orden", required=True)
@@ -58,6 +93,16 @@ def construir_parser() -> argparse.ArgumentParser:
     p.add_argument("--informe", type=Path, help="escribe el perfil en este JSON")
     p.add_argument("--conservar-crudo", action="store_true", help="no borrar el fichero descargado")
     p.set_defaults(func=orden_perfilar)
+
+    p = sub.add_parser("capturar", help="captura diaria: descarga, valida y archiva en el repo de datos")
+    p.add_argument("--datos", type=Path, required=True, help="ruta del repositorio privado de datos")
+    p.add_argument("--local", type=Path, help="usar este JSON como fuente en vez de descargar")
+    p.set_defaults(func=orden_capturar)
+
+    p = sub.add_parser("importar-f0", help="importa la captura manual de F0 como primera revisión")
+    p.add_argument("--datos", type=Path, required=True, help="ruta del repositorio privado de datos")
+    p.add_argument("--desde", type=Path, required=True, help="directorio _interno/capturas/AAAA-MM-DD")
+    p.set_defaults(func=orden_importar_f0)
     return ap
 
 

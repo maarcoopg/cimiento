@@ -1,0 +1,20 @@
+# Parámetros de la captura diaria (PLAN §3.1). Valores iniciales: se calibran con datos reales.
+
+cobertura:
+  # Celdas = municipio x object_type_id (tipo de establecimiento). Se compara con la
+  # mediana de las últimas `historico_max` capturas válidas (con menos, las que haya;
+  # sin ninguna, solo se aplica el contrato).
+  historico_max: 7
+  celda_mediana_min: 30            # solo se vigilan subidas/caídas en celdas con mediana >= 30
+  celda_caida_max: 0.10            # caída mayor del 10 % -> cuarentena
+  celda_subida_max: 0.15           # subida mayor del 15 % -> cuarentena
+  celda_desaparecida_mediana_min: 5  # una celda que desaparece con mediana >= 5 -> cuarentena
+  total_desviacion_max: 0.05       # total de la provincia fuera de +-5 % -> cuarentena
+
+geo:
+  rama: geo                        # rama huérfana del repo de datos, reconstruida en cada captura
+  retener_capturas: 90
+
+descarga:
+  reintentos: 3
+  espera_s: 20

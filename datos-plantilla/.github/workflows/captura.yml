@@ -1,0 +1,95 @@
+# Captura diaria de OpenRTA. Este fichero va en el repo PRIVADO de datos (cimiento-datos),
+# no en el repo de código: copiarlo a .github/workflows/captura.yml de ese repo.
+# Sin secretos: el código público se descarga sin token y el commit se hace con el
+# GITHUB_TOKEN del propio workflow.
+name: captura-diaria
+
+on:
+  schedule:
+    # 14:00 UTC. La fuente regenera el fichero hacia las 12:20 UTC (observado el 14/12/2026).
+    - cron: "0 14 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Un solo escritor: una ejecución nueva espera a la anterior, nunca la cancela.
+concurrency:
+  group: captura-openrta
+  cancel-in-progress: false
+
+jobs:
+  capturar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Repo de datos
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: datos
+          fetch-depth: 1
+
+      - name: Código público (rama main)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: maarcoopg/cimiento
+          ref: main
+          path: codigo
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Instalar (versiones fijadas en pyproject.toml)
+        run: python -m pip install -e ./codigo
+
+      - name: Traer la rama geo
+        working-directory: datos
+        # Si la rama existe y no se puede traer, se aborta: seguir crearía una rama geo
+        # nueva con una sola captura y el force-push borraría las anteriores.
+        run: |
+          set +e
+          git ls-remote --exit-code --heads origin geo > /dev/null
+          rc=$?
+          set -e
+          if [ "$rc" -eq 0 ]; then
+            git fetch --depth=1 origin '+refs/heads/geo:refs/heads/geo'
+          elif [ "$rc" -eq 2 ]; then
+            echo "La rama geo aún no existe; se creará."
+          else
+            echo "::error::No se pudo consultar la rama geo (código $rc)"; exit 1
+          fi
+
+      - name: Capturar
+        id: captura
+        run: |
+          set +e
+          python -m cimiento capturar --datos datos
+          echo "codigo=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Guardar en el repo de datos
+        # También si la captura falla: el registro de la ejecución (ops/) debe quedar.
+        if: always() && steps.captura.outcome != 'skipped'
+        working-directory: datos
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nada que guardar."
+          else
+            git commit -q -m "captura $(date -u +%F) (ejecución ${{ github.run_id }})"
+            git push origin HEAD:main
+          fi
+          if git rev-parse --verify --quiet refs/heads/geo > /dev/null; then
+            git push --force origin geo
+          fi
+
+      - name: Resultado
+        run: |
+          case "${{ steps.captura.outputs.codigo }}" in
+            0) echo "Captura correcta o sin cambios." ;;
+            3) echo "::error::Captura en cuarentena: revisar quarantine/ y ops/pipeline_runs.jsonl"; exit 1 ;;
+            *) echo "::error::La captura ha fallado: revisar ops/pipeline_runs.jsonl"; exit 1 ;;
+          esac

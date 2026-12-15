@@ -21,3 +21,13 @@ Registro breve de decisiones (estilo ADR). Cada entrada: contexto, decisión, co
   - Un repositorio Git no es un almacén de objetos: sin consultas remotas ni control de acceso fino. Basta para este volumen y este número de lectores (uno).
   - Las Actions en repos privados consumen minutos de la cuota gratuita (2.000 min/mes en el plan gratuito); la captura usa unos pocos minutos al día.
 - **Ampliación:** Azure Blob (ADLS Gen2) con OIDC desde Actions sigue siendo el destino natural si el volumen o los lectores crecen. El almacenamiento queda aislado en un módulo propio (`cimiento.almacen`, F2), de modo que el cambio no afecta a la lógica de validación.
+
+## D3. Semántica de la captura diaria (15/12/2026)
+
+- **Revisiones inmutables:** cada ejecución que produce datos crea `rev=NN` nueva en su `capture_date` (numeración común a bronce y cuarentena); nunca se sobrescribe. Una captura solo existe cuando tiene `manifest.json`, que se escribe lo último; si falla esa escritura, el directorio vuelve a `.staging/` y la siguiente ejecución aparta cualquier revisión sin manifiesto.
+- **Sin cambios:** si el sha256 del JSON descargado coincide con el de la última captura válida (o con una cuarentena posterior), se registra `sin_cambios` en `ops/pipeline_runs.jsonl` y no se crea revisión. Para el modelado, un día `sin_cambios` es una observación válida idéntica a la anterior.
+- **Cuarentena:** fallo de contrato (columnas o tipos de la lista blanca, conversiones fallidas, nulos no admitidos, `registration_code` duplicado tras `upper()`, `srid` inesperado) o de cobertura (celda municipio x `object_type_id` con mediana ≥ 30 que cae > 10 % o sube > 15 %, total fuera de ±5 %, celda desaparecida). Umbrales en `config/captura.yml`.
+  - Desviación respecto al plan: una celda desaparecida solo cuenta si su mediana era ≥ 5; con celdas de 1-2 establecimientos, el cierre de uno pondría la captura en cuarentena cada pocos días.
+  - Pendiente: la liberación de cuarentenas (manual o automática al confirmarse el nivel en dos capturas, PLAN §3.1.5). Hasta entonces, un cambio real y brusco dejaría las capturas siguientes en cuarentena hasta revisarlo a mano.
+- **Privacidad:** si el Parquet del bronce contiene columnas fuera de la lista blanca o valores con forma de correo o teléfono, la ejecución falla sin guardar nada. El registro de ejecución se revisa antes de escribirse (sin correos, teléfonos, códigos de registro ni coordenadas); si algo se cuela, se sustituye por un registro mínimo redactado.
+- **Coordenadas:** solo de capturas válidas, nunca en el árbol de la rama principal (se escriben en un temporal y van directas a la rama `geo`).

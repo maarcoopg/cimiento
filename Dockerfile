@@ -17,6 +17,7 @@ COPY pyproject.toml README.md ./
 COPY src ./src
 RUN pip install -e ".[dev]"
 COPY contracts ./contracts
+COPY config ./config
 COPY scripts ./scripts
 COPY tests ./tests
 
