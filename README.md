@@ -2,12 +2,13 @@
 
 Tubería de datos abiertos sobre las viviendas y alojamientos turísticos de la provincia de Sevilla. Toma cada día una foto completa del Registro de Turismo de Andalucía (OpenRTA), la valida contra un contrato de datos y la archiva de forma inmutable para construir, con el tiempo, una historia observada de altas, cambios y bajas inferidas.
 
-**Estado: en construcción (fase F2, captura diaria).** Todavía no hay modelado ni web. Lo que existe hoy:
+**Estado: en construcción (fase F4, capa plata).** Todavía no hay agregados por barrio ni web. Lo que existe hoy:
 
 - `contracts/openrta.yml`: contrato de datos v1 (lista blanca de columnas, tipos, claves).
 - `docs/diccionario.md`: diccionario de datos de la fuente, perfilada el 14/12/2026.
 - `docs/decisiones.md`: decisiones de arquitectura y su porqué.
 - `src/cimiento/`: paquete Python: descarga con reintentos, contrato, validaciones de cobertura, cuarentena, archivo inmutable con manifiesto, rama de coordenadas con retención y registro de ejecuciones.
+- `dbt/`: capa plata con dbt y DuckDB: observación efectiva por fecha, versiones SCD2, bajas inferidas, reapariciones y estado actual, reconstruibles desde el bronce.
 - `datos-plantilla/`: workflow programado que ejecuta la captura dentro del repositorio privado de datos.
 
 ## Fuente y licencia de los datos
@@ -24,15 +25,23 @@ Este repositorio no contiene datos. Los datos viven en un repositorio privado ap
 
 ```bash
 python -m venv .venv
-.venv/bin/python -m pip install -e ".[dev]"     # Windows: .venv\Scripts\python.exe
+.venv/bin/python -m pip install -e ".[dev,modelado]"     # Windows: .venv\Scripts\python.exe
 .venv/bin/python -m pre_commit install
 .venv/bin/python -m pytest                      # datos sintéticos, sin red
 .venv/bin/python -m cimiento perfilar --informe perfil.json   # descarga ~333 MB y perfila
 .venv/bin/python -m cimiento capturar --datos ../cimiento-datos  # captura real en un repo git de datos
 ```
 
+La capa plata se construye con rutas absolutas en variables de entorno. La salida es un fichero DuckDB con datos por alojamiento: es privada y nunca va en este repositorio.
+
+```bash
+make plata-demo                                  # historia sintética de 13 días y dbt build
+CIMIENTO_DATOS=/ruta/cimiento-datos CIMIENTO_PLATA=/ruta/plata.duckdb \
+  .venv/bin/dbt build --project-dir dbt --profiles-dir dbt
+```
+
 Con Docker: `docker compose run --rm test`.
 
 ## Pila
 
-Python 3.13, DuckDB, Parquet, GitHub Actions, Docker. Previstas: dbt-duckdb para el modelado y una web estática con el estado de la tubería y los agregados.
+Python 3.13, DuckDB, dbt, Parquet, GitHub Actions, Docker. Prevista: una web estática con el estado de la tubería y los agregados.
