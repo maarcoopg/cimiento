@@ -6,9 +6,11 @@ name: captura-diaria
 
 on:
   schedule:
-    # 14:00 UTC. La fuente regenera el fichero hacia las 12:20 UTC (observado el 14/12/2026),
+    # 14:37 UTC. La fuente regenera el fichero hacia las 12:20 UTC (observado el 14/12/2026),
     # aunque no todos los días cambia su contenido.
-    - cron: "0 14 * * *"
+    # Minuto 37 y no en punto: la hora en punto es la más saturada de GitHub Actions y las tareas
+    # programadas se retrasan o se descartan (el 15/12/2026, a las 14:00, no arrancó en 29 min).
+    - cron: "37 14 * * *"
   workflow_dispatch:
 
 permissions:
