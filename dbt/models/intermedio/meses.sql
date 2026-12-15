@@ -44,8 +44,12 @@ select
     m.mes = l.ultimo_mes as es_provisional,
     m.mes = date_trunc('month', l.primer_dia) and m.mes <> l.primer_dia as es_parcial,
     -- Qué movimientos pueden existir ya, según el número de observaciones (no según los datos).
+    -- Nada puede aparecer ni faltar antes de la observación 2; una baja se fecha en su primera ausencia,
+    -- que tiene que caer en el mes y tener detrás las observaciones que la confirman.
     coalesce(m.n >= 2, false) as admite_altas,
-    coalesce(greatest(m.n_primera, 2) + {{ var('n_ausencias') }} - 1 <= l.n_final, false) as admite_bajas,
+    coalesce(
+        greatest(m.n_primera, 2) <= m.n and greatest(m.n_primera, 2) + {{ var('n_ausencias') }} - 1 <= l.n_final, false
+    ) as admite_bajas,
     coalesce(m.n >= 2 and l.n_final < m.n + {{ var('n_ausencias') }} - 1, false) as admite_ausentes,
     -- Con n_ausencias - 1 observaciones posteriores, toda ausencia del mes está resuelta.
     coalesce(l.n_final >= m.n + {{ var('n_ausencias') }} - 1, false) as bajas_cerradas

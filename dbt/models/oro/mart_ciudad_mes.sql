@@ -31,12 +31,27 @@ base as (
     inner join {{ ref('movimientos_mes') }} as v on v.mes = m.mes
 ),
 
+reglas_del_mes as (
+    select
+        *,
+        stock_oculto or {{ oculta_movimientos('altas', 'bajas', 'ausentes') }} as oculta_por_si_mismo,
+        {{ oculta_salidas('bajas', 'ausentes') }} as oculta_salidas
+    from base
+),
+
+-- El balance de un mes incluye los ausentes del anterior: si están suprimidos, publicar los
+-- movimientos de este los despejaría. Solo ocurre el primer día de un mes, hasta que se resuelven.
 reglas as (
     select
         *,
-        stock_oculto or {{ oculta_movimientos('altas', 'bajas', 'ausentes') }} as oculta_todo,
-        {{ oculta_salidas('bajas', 'ausentes') }} as oculta_salidas
-    from base
+        oculta_por_si_mismo or coalesce(
+            lag(
+                case when n is not null then admite_ausentes and coalesce(oculta_por_si_mismo or oculta_salidas, false) end
+                ignore nulls
+            ) over (order by mes),
+            false
+        ) as oculta_todo
+    from reglas_del_mes
 ),
 
 estados as (
