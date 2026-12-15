@@ -5,7 +5,7 @@ Registro breve de decisiones (estilo ADR), en orden. Cada entrada conserva lo qu
 | | Decisión | Matizada en |
 |---|---|---|
 | [D1](#d1-fuente-en-json-no-csv-14122026) | Se lee el JSON de la fuente: el CSV oficial cambia de columnas a mitad de fichero |  |
-| [D2](#d2-puerta-g1-almacenamiento-repositorio-git-privado-sin-nube-de-pago-15122026) | Los datos viven en un repositorio Git privado, sin nube de pago | [D4](#d4-revisión-de-codex-sobre-f2-15122026), [D10](#d10-producción-publicación-cadencia-y-vigilancia-f7-15122026) |
+| [D2](#d2-puerta-g1-almacenamiento-repositorio-git-privado-15122026) | Los datos viven en un repositorio Git privado | [D4](#d4-revisión-de-codex-sobre-f2-15122026), [D10](#d10-producción-publicación-cadencia-y-vigilancia-f7-15122026) |
 | [D3](#d3-semántica-de-la-captura-diaria-15122026) | Capturas inmutables, días sin cambios, cuarentena y lista blanca de columnas | [D4](#d4-revisión-de-codex-sobre-f2-15122026), [D5](#d5-observación-efectiva-la-primera-aceptada-del-día-15122026), [D7](#d7-arreglos-de-las-pruebas-adversariales-de-f3-15122026) |
 | [D4](#d4-revisión-de-codex-sobre-f2-15122026) | Código fijado por commit, dependencias con hash y registros sin datos; por qué no se seudonimiza el código de registro | [D10](#d10-producción-publicación-cadencia-y-vigilancia-f7-15122026) |
 | [D5](#d5-observación-efectiva-la-primera-aceptada-del-día-15122026) | Cuenta la primera captura aceptada de cada día; corregirla deja rastro |  |
@@ -21,14 +21,14 @@ Registro breve de decisiones (estilo ADR), en orden. Cada entrada conserva lo qu
 - **Decisión:** usar `?format=json` (~333 MB, mismos registros, claves por registro) y leerlo con DuckDB.
 - **Consecuencias:** descarga mayor (333 MB frente a 70 MB), irrelevante en un runner de GitHub Actions. El contrato `contracts/openrta.yml` fija el formato.
 
-## D2 (puerta G1). Almacenamiento: repositorio Git privado, sin nube de pago (15/12/2026)
+## D2 (puerta G1). Almacenamiento: repositorio Git privado (15/12/2026)
 
 - **Contexto:** el plan preveía Azure Blob tras un spike, con la alternativa de un repositorio Git privado de datos. El volumen medido en F0 es mínimo: ~130 KB/día de bronce y ~160 KB/día de coordenadas.
-- **Decisión:** opción B, coste 0 €, sin tarjeta ni cuenta en la nube.
+- **Decisión:** repositorio Git privado.
   - Dos repositorios: `collacion` (público: código, contratos, documentación, CI) y `collacion-datos` (privado: datos). D10 añade un tercero, `collacion-publico`, solo con lo publicable.
   - La captura diaria es un workflow programado **dentro del repo privado de datos**: descarga el código público (el commit revisado que fija `codigo.ref`, D4), ejecuta `python -m collacion capturar` y hace commit a sí mismo con el `GITHUB_TOKEN` del propio workflow (`contents: write`). La captura no necesita secretos; publicar necesita uno, una clave de despliegue (D10).
   - Coordenadas (bronce-geo, retención de 90 días): en una rama huérfana `geo` que cada ejecución reconstruye como un único commit con las capturas de los últimos 90 días y sube con `--force-with-lease` (D4). Así no quedan en el historial de la rama principal, que no se puede podar sin reescribirlo.
-- **Por qué:** con menos de 1 MB/día un repo privado aguanta años por debajo de los límites prácticos de GitHub; el coste es cero y no depende de una cuenta de nube ni de credenciales de larga duración. El historial Git da, además, trazabilidad de cada captura.
+- **Por qué:** con menos de 1 MB/día un repo privado aguanta años por debajo de los límites prácticos de GitHub y no depende de una cuenta de nube ni de credenciales de larga duración. El historial Git da, además, trazabilidad de cada captura.
 - **Limitaciones declaradas:**
   - Al reescribir la rama `geo`, los commits anteriores quedan inalcanzables, pero GitHub los purga a su ritmo (no inmediatamente) y pueden seguir siendo accesibles por su hash durante un tiempo. La retención de 90 días es, por tanto, «como mínimo 90 días, eliminación efectiva cuando GitHub recoja la basura». Para un borrado inmediato habría que contactar con el soporte de GitHub o recrear el repositorio.
   - Un repositorio Git no es un almacén de objetos: sin consultas remotas ni control de acceso fino. Basta para este volumen y este número de lectores (uno).
