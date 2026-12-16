@@ -17,7 +17,7 @@ const PAREJAS = [
 const esqueleto = (html: string) =>
   [...html.replace(/<i lang="es">(.*?)<\/i>/g, '$1').matchAll(/<(\/?[a-z][a-z0-9]*)([^>]*)>/g)].map(([, tag, atributos = '']) => {
     const a = (n: string) => new RegExp(`\\s${n}="([^"]*)"`).exec(atributos)?.[1];
-    const href = a('href')?.replace(/^\/en(?=\/|$)/, '').replace('deed.en', 'deed.es') || (a('href') && '/');
+    const href = a('href')?.replace(/^\/en(?=\/|$)/, '').replace('deed.en', 'deed.es').replace('maarcoopg.es/en', 'maarcoopg.es') || (a('href') && '/');
     return [tag, a('class'), a('id'), href, a('src')].filter(Boolean).join(' ');
   });
 

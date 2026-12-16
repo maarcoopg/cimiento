@@ -76,7 +76,7 @@ export const en: Textos = {
 
   inicio: {
     sinTotal: 'The latest edition does not publish the city total.',
-    pie: (fecha) => `tourist rental homes registered in the city of Seville on ${fecha}`,
+    pie: (fecha) => `holiday lets registered in the city of Seville on ${fecha}`,
   },
 
   barrios: {
@@ -84,7 +84,7 @@ export const en: Textos = {
     sinDato: 'no data',
     sinBarrio: 'No neighbourhood assigned',
     sinCoordenada: 'No usable coordinates',
-    mapa: 'Map of Seville’s neighbourhoods coloured by number of tourist rental homes. The same values are in the table.',
+    mapa: 'Map of Seville’s neighbourhoods coloured by number of holiday lets. The same values are in the table.',
     encuadre: 'Map view',
     todaLaCiudad: 'Whole city',
     centro: 'Centre and Triana',
@@ -103,7 +103,7 @@ export const en: Textos = {
     mes: 'Month',
     mesSinDato: ' (no data)',
     buscar: 'Search neighbourhood or district',
-    tabla: 'Tourist rental homes and bed places by neighbourhood. Each name opens its monthly values.',
+    tabla: 'Holiday lets and bed places by neighbourhood. Each name opens its monthly values.',
     notaOcultos: 'Hidden values are below 5, including zero, or protect another value that is. ',
     porQueOcultos: 'Why they are hidden',
     sinObservacion: 'The published edition does not have any valid observations yet.',

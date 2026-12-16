@@ -961,6 +961,8 @@ path.es-suprimido {
   margin-top: 1.25rem;
 }
 .desplaza {
+  /* Contiene el texto oculto de la tabla: sin esto desborda la página en móvil. */
+  position: relative;
   margin-top: 1rem;
   overflow-x: auto;
 }
