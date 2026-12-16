@@ -2,6 +2,7 @@ import { rotuloEjemplo } from '../avisos.ts';
 import { cargarCiudad } from '../datos.ts';
 import { h, hueco } from '../dom.ts';
 import { fechaLarga } from '../formato.ts';
+import { t } from '../i18n/index.ts';
 
 rotuloEjemplo();
 
@@ -12,9 +13,9 @@ cargarCiudad()
       h(
         'p',
         {},
-        `La edición publicada llega hasta el ${fechaLarga(meta.datos_hasta)} (Collación ${meta.version}, contrato de la fuente ${meta.contrato_fuente}). Declara estas atribuciones:`,
+        t.metodologia.edicion(fechaLarga(meta.datos_hasta), meta.version, meta.contrato_fuente),
       ),
-      h('ul', {}, ...meta.atribuciones.map((a) => h('li', {}, `${a.atribucion} `, h('a', { href: a.licencia_url }, 'Ver licencia')))),
+      h('ul', {}, ...meta.atribuciones.map((a) => h('li', {}, `${t.metodologia.atribucion(a.atribucion)} `, h('a', { href: t.metodologia.licenciaUrl(a.licencia_url) }, t.metodologia.verLicencia)))),
     ),
   )
   .catch(() => undefined);

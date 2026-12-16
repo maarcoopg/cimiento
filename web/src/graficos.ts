@@ -1,6 +1,7 @@
 import type { Celda } from './contrato.ts';
 import { alAncho, h, s } from './dom.ts';
 import { mesCorto, mesLargo, numero, sumarMeses } from './formato.ts';
+import { t } from './i18n/index.ts';
 
 export interface Columna {
   mes: string;
@@ -34,7 +35,7 @@ let cuenta = 0;
  * Un año de meses desde el primero con dato, o los últimos 24 si ya hay más. Los huecos por llegar se ven:
  * la serie es corta y el dibujo lo dice sin estirarla.
  */
-export function porMes(datos: Columna[], { alto = 190, que = 'viviendas' } = {}): HTMLElement {
+export function porMes(datos: Columna[], { alto = 190 } = {}): HTMLElement {
   const trama = `trama-${++cuenta}`;
   const caja = h('div', { class: 'grafico' });
   const primero = (datos[0] as Columna).mes;
@@ -45,7 +46,7 @@ export function porMes(datos: Columna[], { alto = 190, que = 'viviendas' } = {})
   const max = Math.max(...visibles.map((d) => (d.celda.estado === 'publicado' ? d.celda.valor : 0)));
   const { tope, paso } = techo(max);
   const resumen = visibles
-    .map((d) => `${mesLargo(d.mes)}: ${d.celda.estado === 'publicado' ? `${numero(d.celda.valor)} ${que}` : ETIQUETA[d.celda.estado]}`)
+    .map((d) => `${mesLargo(d.mes)}: ${d.celda.estado === 'publicado' ? t.grafico.viviendas(numero(d.celda.valor)) : t.etiqueta[d.celda.estado]}`)
     .join('; ');
 
   alAncho(caja, (ancho) => {
@@ -82,7 +83,7 @@ export function porMes(datos: Columna[], { alto = 190, que = 'viviendas' } = {})
       }
       svg.append(
         s('rect', { x: cx - banda / 2, y: 0, width: banda, height: base, class: 'zona' },
-          s('title', {}, `${mesLargo(m)}: ${c.estado === 'publicado' ? `${numero(c.valor)} ${que}${d.provisional ? ' (provisional)' : ''}` : ETIQUETA[c.estado]}`)),
+          s('title', {}, `${mesLargo(m)}: ${c.estado === 'publicado' ? `${t.grafico.viviendas(numero(c.valor))}${d.provisional ? t.provisional : ''}` : t.etiqueta[c.estado]}`)),
       );
     });
     caja.replaceChildren(svg);
@@ -90,12 +91,10 @@ export function porMes(datos: Columna[], { alto = 190, que = 'viviendas' } = {})
   return caja;
 }
 
-export const ETIQUETA = { suprimido: 'oculto', sin_dato: 'sin dato', no_aplica: 'no aplica' } as const;
-
 /** Serie larga de inscripciones: una columna fina por mes y una lectura al pasar por encima. */
 export function serieLarga(datos: Columna[]): HTMLElement {
   const trama = `trama-${++cuenta}`;
-  const lectura = h('p', { class: 'lectura', 'aria-hidden': 'true' }, 'Pasa por el gráfico para leer cada mes.');
+  const lectura = h('p', { class: 'lectura', 'aria-hidden': 'true' }, t.grafico.lectura);
   const lienzo = h('div', { class: 'grafico' });
   const publicadas = datos.flatMap((d) => (d.celda.estado === 'publicado' ? [d.celda.valor] : []));
   const { tope, paso } = techo(Math.max(0, ...publicadas));
@@ -115,7 +114,7 @@ export function serieLarga(datos: Columna[]): HTMLElement {
         width: ancho,
         height: alto,
         role: 'img',
-        'aria-label': `Inscripciones por mes, de ${mesLargo(primero)} a ${mesLargo(ultimo)}. Los valores están en la tabla de debajo.`,
+        'aria-label': t.grafico.inscripciones(mesLargo(primero), mesLargo(ultimo)),
       },
       s('defs', {}, tramaOculta(trama)),
     );
@@ -144,7 +143,7 @@ export function serieLarga(datos: Columna[]): HTMLElement {
       if (!d) return;
       cursor.setAttribute('x', String(izq + banda * i));
       cursor.setAttribute('visibility', 'visible');
-      lectura.textContent = `${mesLargo(d.mes)}: ${d.celda.estado === 'publicado' ? `${numero(d.celda.valor)} inscripciones` : ETIQUETA[d.celda.estado]}`;
+      lectura.textContent = `${mesLargo(d.mes)}: ${d.celda.estado === 'publicado' ? t.grafico.inscritas(numero(d.celda.valor)) : t.etiqueta[d.celda.estado]}`;
     });
     lienzo.replaceChildren(svg);
   });

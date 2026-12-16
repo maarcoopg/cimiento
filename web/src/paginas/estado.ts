@@ -4,10 +4,9 @@ import type { Estado } from '../contrato.ts';
 import { cargarEstado } from '../datos.ts';
 import { h, hueco } from '../dom.ts';
 import { fechaLarga, instanteLocal, mesLargo, numero } from '../formato.ts';
+import { t } from '../i18n/index.ts';
 
 rotuloEjemplo();
-
-const SEMANA = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
 
 function calendario(e: Estado): HTMLElement {
   const dias = ultimos30(e);
@@ -29,18 +28,18 @@ function calendario(e: Estado): HTMLElement {
   return h(
     'section',
     { class: 'seccion', 'aria-labelledby': 'dias' },
-    h('h2', { id: 'dias' }, 'Los últimos 30 días'),
+    h('h2', { id: 'dias' }, t.estado.dias),
     primero &&
       presentes.has('antes') &&
-      h('p', { class: 'entradilla' }, `Hay registro desde el ${fechaLarga(primero)}. El calendario se irá llenando.`),
+      h('p', { class: 'entradilla' }, t.estado.desde(fechaLarga(primero))),
     h(
       'div',
       { class: 'calendario-caja' },
       h(
         'table',
         { class: 'calendario' },
-        h('caption', { class: 'solo-lectores' }, 'Resultado de la captura de cada día'),
-        h('thead', {}, h('tr', {}, ...SEMANA.map((d) => h('th', { scope: 'col' }, h('abbr', { title: d }, d.slice(0, 2)))))),
+        h('caption', { class: 'solo-lectores' }, t.estado.tabla),
+        h('thead', {}, h('tr', {}, ...t.estado.semana.map((d) => h('th', { scope: 'col' }, h('abbr', { title: d }, d.slice(0, 2)))))),
         h(
           'tbody',
           {},
@@ -67,40 +66,40 @@ function calendario(e: Estado): HTMLElement {
 
 function calidad({ calidad: c }: Estado): HTMLElement {
   const frase = !(c.pasados + c.avisos + c.fallos)
-    ? 'La última ejecución no informa de ningún control.'
+    ? t.estado.sinControles
     : c.fallos
-      ? 'Hay controles que no se cumplen.'
+      ? t.estado.conFallos
       : c.avisos
-        ? 'Los controles obligatorios se cumplen. Los avisos se revisan, pero no detienen la tubería.'
-        : 'Todos los controles se cumplen.';
+        ? t.estado.conAvisos
+        : t.estado.todoBien;
   const ficha = (nombre: string, n: number, clase: string) =>
     h('div', { class: n ? clase : 'nada' }, h('dt', {}, nombre), h('dd', {}, numero(n)));
   return h(
     'section',
     { 'aria-labelledby': 'calidad' },
-    h('h2', { id: 'calidad' }, 'Controles de calidad'),
+    h('h2', { id: 'calidad' }, t.estado.calidad),
     h('p', {}, frase),
-    h('dl', { class: 'fichas' }, ficha('Pasados', c.pasados, 'bien'), ficha('Avisos', c.avisos, 'ojo'), ficha('Fallos', c.fallos, 'mal')),
+    h('dl', { class: 'fichas' }, ficha(t.estado.pasados, c.pasados, 'bien'), ficha(t.estado.avisos, c.avisos, 'ojo'), ficha(t.estado.fallos, c.fallos, 'mal')),
   );
 }
 
 function versiones(e: Estado): HTMLElement {
   const sha = e.versiones.codigo_sha;
   const { edicion, provisional } = e.oro;
-  const nombre = !edicion ? 'Ninguna todavía' : /^\d{4}-(0[1-9]|1[0-2])$/.test(edicion) ? mesLargo(edicion) : edicion;
+  const nombre = !edicion ? t.estado.sinEdicion : /^\d{4}-(0[1-9]|1[0-2])$/.test(edicion) ? mesLargo(edicion) : edicion;
   const fila = (que: string, ...valor: (Node | string | false)[]) => h('div', {}, h('dt', {}, que), h('dd', {}, ...valor));
   return h(
     'section',
     { 'aria-labelledby': 'versiones' },
-    h('h2', { id: 'versiones' }, 'Versiones'),
+    h('h2', { id: 'versiones' }, t.estado.versiones),
     h(
       'dl',
       { class: 'ficha' },
-      fila('Fecha de la fuente', e.fecha_fuente ? fechaLarga(e.fecha_fuente) : 'No la declara'),
-      fila('Edición publicada', nombre, !!edicion && provisional && ' (provisional)'),
-      fila('Versión de Collación', e.versiones.collacion),
-      fila('Código', h('a', { href: `https://github.com/maarcoopg/collacion/commit/${sha}` }, sha.slice(0, 7))),
-      fila('Informe generado', instanteLocal(e.generado)),
+      fila(t.estado.fechaFuente, e.fecha_fuente ? fechaLarga(e.fecha_fuente) : t.estado.noDeclarada),
+      fila(t.estado.edicion, nombre, !!edicion && provisional && t.provisional),
+      fila(t.estado.version, e.versiones.collacion),
+      fila(t.estado.codigo, h('a', { href: `https://github.com/maarcoopg/collacion/commit/${sha}` }, sha.slice(0, 7))),
+      fila(t.estado.generado, instanteLocal(e.generado)),
     ),
   );
 }

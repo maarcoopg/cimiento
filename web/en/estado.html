@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- comun -->
+    <title>Status: Collación</title>
+    <meta name="description" content="Status of the data pipeline: latest capture, 30-day calendar, quality checks and versions." />
+    <meta property="og:title" content="Status: Collación" />
+    <meta property="og:description" content="Status of the data pipeline: latest capture, 30-day calendar, quality checks and versions." />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_GB" />
+    <script type="module" src="/src/paginas/estado.ts"></script>
+  </head>
+  <body>
+    <!-- cabecera -->
+    <main id="contenido" class="pagina">
+      <h1>Pipeline status</h1>
+      <p class="entrada">
+        One capture a day. Here you can see whether it has arrived, whether it has passed the checks and which version of
+        the code was used.
+      </p>
+      <div id="estado" aria-live="polite"><p class="cargando">Checking the last run…</p></div>
+    </main>
+    <!-- pie -->
+  </body>
+</html>

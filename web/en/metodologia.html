@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- comun -->
+    <title>Methodology: Collación</title>
+    <meta name="description" content="What an inferred removal is, why some values are hidden, what biases the data has, privacy and licences." />
+    <meta property="og:title" content="Methodology: Collación" />
+    <meta property="og:description" content="What an inferred removal is, why some values are hidden, what biases the data has, privacy and licences." />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_GB" />
+    <script type="module" src="/src/paginas/metodologia.ts"></script>
+  </head>
+  <body>
+    <!-- cabecera -->
+    <main id="contenido" class="pagina">
+      <h1>Methodology</h1>
+      <p class="entrada">What the figures mean, how they are obtained and what cannot be concluded from them.</p>
+      <div class="metodo-caja">
+        <nav class="indice" aria-label="On this page">
+          <ul>
+            <li><a href="#que-se-cuenta">What is counted</a></li>
+            <li><a href="#baja-inferida">Additions and removals</a></li>
+            <li><a href="#valores-ocultos">Hidden values</a></li>
+            <li><a href="#serie-registral">Registration series</a></li>
+            <li><a href="#privacidad">Privacy</a></li>
+            <li><a href="#limites">Limitations</a></li>
+            <li><a href="#licencias">Licences</a></li>
+          </ul>
+        </nav>
+        <div class="prosa">
+          <section id="que-se-cuenta">
+            <h2>What is counted</h2>
+            <p>
+              Holiday lets in the city of Seville listed in the Andalusian Tourism Register (OpenRTA), and the bed
+              places they declare. Hotels, tourist apartments and other municipalities are not counted. Nor are homes that
+              are rented out without being registered.
+            </p>
+            <p>
+              The full register is downloaded every day. The figure for a month is that of its last valid copy. A
+              <strong>provisional</strong> month is still open and may change. A <strong>partial</strong> month had already
+              begun when the first copy was made: this is the case of December 2026.
+            </p>
+          </section>
+          <section id="baja-inferida">
+            <h2>Observed additions and inferred removals</h2>
+            <p>
+              The register gives no notice of removals. A home simply stops appearing. It may be a real removal, but it may
+              also be a fault in the source that lasts a couple of days.
+            </p>
+            <p>
+              That is why Collación speaks of an <strong>inferred removal</strong>: the home is missing from three valid
+              observations in a row. It is dated to the first absence and is not taken as certain until the third. In the
+              meantime it is an unconfirmed absence, which is neither in the total nor among the removals.
+            </p>
+            <figure class="ausencias">
+              <ol aria-label="Example of a removal inferred over six days">
+                <li class="visto"><strong>Day 1</strong> Present</li>
+                <li class="visto"><strong>Day 2</strong> Present</li>
+                <li class="falta"><strong>Day 3</strong> Missing</li>
+                <li class="nulo"><strong>Day 4</strong> No copy</li>
+                <li class="falta"><strong>Day 5</strong> Missing</li>
+                <li class="falta"><strong>Day 6</strong> Missing</li>
+              </ol>
+              <figcaption>
+                Example: the removal is inferred on day 6 and dated to day 3. The day without a copy counts neither for nor
+                against.
+              </figcaption>
+            </figure>
+            <p>
+              An <strong>observed addition</strong> is a home that appears for the first time after the first copy.
+              Everything that was already there on 14 December 2026 is the initial load and does not count as an addition.
+            </p>
+            <p>
+              The change in the total does not have to match additions minus removals: some homes reappear and others change
+              type or municipality. Those changes are not published.
+            </p>
+          </section>
+          <section id="valores-ocultos">
+            <h2>Why some values are hidden</h2>
+            <p>
+              Saying that a neighbourhood has a single holiday let is almost the same as pointing it out. That is why
+              no group of fewer than 5 is published, not even when it is zero.
+            </p>
+            <p>
+              Hiding the small ones is not enough: if only one were missing, it could be obtained by subtracting from the
+              total. Other, larger neighbourhoods are also hidden so that the subtraction does not work, and which is which is
+              not stated. Before publishing, a program tries to work out the hidden values from everything else. If it
+              succeeds with any of them, the edition is not released.
+            </p>
+            <dl class="estados">
+              <div><dt><span class="valor">0</span></dt><dd>A true zero. It can only be seen in bed places: a zero in homes is shown as hidden.</dd></div>
+              <div><dt><span class="sin-valor es-suprimido">Hidden</span></dt><dd>A value exists and is not published, because it is below 5 or to protect another.</dd></div>
+              <div><dt><span class="sin-valor es-sin_dato">No data</span></dt><dd>There was no valid observation that month. It is not filled in with estimates.</dd></div>
+              <div><dt><span class="sin-valor es-no_aplica">Not applicable</span></dt><dd>It cannot exist yet: several observations are needed to confirm a removal.</dd></div>
+            </dl>
+          </section>
+          <section id="serie-registral">
+            <h2>The bias in the registration series</h2>
+            <p>
+              The register gives the registration date of each home, and with it a series can be drawn that starts years ago.
+              But it only includes those that <strong>are still registered today</strong>. If a home was registered in 2019
+              and removed in 2023, it is not there.
+            </p>
+            <p>
+              This is survivorship bias: the further back, the more homes may be missing. That is why this series is kept
+              separate, is not added to the observed additions and cannot be used to measure how much the number of homes has
+              grown.
+            </p>
+          </section>
+          <section id="privacidad">
+            <h2>Privacy</h2>
+            <ul>
+              <li>Owners’ names, addresses, contact details and cadastral references are discarded on arrival and are not stored.</li>
+              <li>Registration codes and coordinates can point to a person. They live only in a private store; the coordinates, for 90 days at most.</li>
+              <li>Totals by neighbourhood and month are published. Never lists, points on a map or links to adverts.</li>
+              <li>The edition is monthly: with a daily one, subtracting one day from another would give away changes to a single home.</li>
+              <li>This website uses no cookies or analytics. Your browser downloads the data from GitHub, which receives your IP address like any server.</li>
+            </ul>
+          </section>
+          <section id="limites">
+            <h2>Limitations</h2>
+            <ul>
+              <li><strong>The history is short.</strong> It starts on 14 December 2026. With only a few months, it is not possible to speak of trends.</li>
+              <li><strong>Registered does not mean rented.</strong> The register does not say whether a home is in use, or how much.</li>
+              <li><strong>The neighbourhood comes from the declared coordinates.</strong> In the copies of 14 and 15 December 2026 it could be assigned to 99.2% of the homes. The rest have no usable coordinates or fall outside the neighbourhoods.</li>
+              <li><strong>A published month may be revised</strong>, for example if a copy that was in quarantine is released.</li>
+              <li><strong>Hiding is not bulletproof.</strong> A range can be estimated for a hidden value, and the original register is public. The aim is for this website not to point out specific homes.</li>
+            </ul>
+          </section>
+          <section id="licencias">
+            <h2>Licences and attributions</h2>
+            <ul>
+              <li>Andalusian Tourism Register (OpenRTA), Junta de Andalucía, <a href="https://creativecommons.org/licenses/by/4.0/deed.en">CC BY 4.0</a>. Transformed data: filtered, compared between days and aggregated.</li>
+              <li>Neighbourhoods of Seville: IDE.SEVILLA, Gerencia de Urbanismo, Ayuntamiento de Sevilla, <a href="https://creativecommons.org/licenses/by/4.0/deed.en">CC BY 4.0</a>. Transformed data: outlines simplified and reprojected, and accents added to the names.</li>
+            </ul>
+            <p>
+              The technical detail, with what is guaranteed and what is not, is in the
+              <a href="https://github.com/maarcoopg/collacion/blob/main/docs/decisiones.md" hreflang="es">project decisions</a> (in Spanish).
+            </p>
+            <div id="edicion"></div>
+          </section>
+        </div>
+      </div>
+    </main>
+    <!-- pie -->
+  </body>
+</html>

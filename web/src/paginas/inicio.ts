@@ -3,6 +3,7 @@ import { pintarFrescura, tiraDeDias } from '../calendario.ts';
 import { cargarCiudad, cargarEstado } from '../datos.ts';
 import { h, hueco } from '../dom.ts';
 import { fechaLarga, numero } from '../formato.ts';
+import { t } from '../i18n/index.ts';
 
 rotuloEjemplo();
 
@@ -10,7 +11,7 @@ cargarCiudad()
   .then(({ ciudad }) => {
     const m = ciudad.meses.findLast((x) => x.estado === 'con_dato');
     if (!m?.fecha_observacion || m.viviendas.estado !== 'publicado') {
-      hueco('cifra').replaceChildren(h('p', {}, 'La última edición no publica el total de la ciudad.'));
+      hueco('cifra').replaceChildren(h('p', {}, t.inicio.sinTotal));
       return;
     }
     hueco('cifra').replaceChildren(
@@ -18,8 +19,8 @@ cargarCiudad()
       h(
         'p',
         { class: 'cifra-pie' },
-        `viviendas turísticas inscritas en Sevilla capital el ${fechaLarga(m.fecha_observacion)}`,
-        m.provisional && ' (provisional)',
+        t.inicio.pie(fechaLarga(m.fecha_observacion)),
+        m.provisional && t.provisional,
       ),
     );
   })

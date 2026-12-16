@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- comun -->
+    <title>Neighbourhoods: Collación</title>
+    <meta name="description" content="Holiday lets by neighbourhood and month in the city of Seville, with a map, a table and city-wide series." />
+    <meta property="og:title" content="Neighbourhoods: Collación" />
+    <meta property="og:description" content="Holiday lets by neighbourhood and month in the city of Seville, with a map, a table and city-wide series." />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_GB" />
+    <script type="module" src="/src/paginas/barrios.ts"></script>
+  </head>
+  <body>
+    <!-- cabecera -->
+    <main id="contenido" class="pagina">
+      <h1>Holiday lets by neighbourhood</h1>
+      <p class="entrada" id="contexto" aria-live="polite"><span class="cargando">Loading the latest edition…</span></p>
+      <div id="barrios"></div>
+
+      <section class="seccion" aria-labelledby="ciudad" id="seccion-ciudad" hidden>
+        <h2 id="ciudad">The city, month by month</h2>
+        <p class="entradilla">
+          What Collación has seen by comparing its own copies. Each month is counted at its last valid observation.
+        </p>
+        <div id="observada"></div>
+      </section>
+
+      <section class="seccion" aria-labelledby="registral" id="seccion-registral" hidden>
+        <h2 id="registral">When the homes still listed today were registered</h2>
+        <p class="entradilla">
+          This series is something else. It distributes the homes that are on the register today by the registration date
+          stated by the source. Those removed along the way do not appear, so the early years look lower than they really
+          were. It is not added to the observed additions.
+        </p>
+        <div id="registro"></div>
+      </section>
+    </main>
+    <!-- pie -->
+  </body>
+</html>
