@@ -1,10 +1,23 @@
 # Base del sitio: web/. Las rutas limpias salen de barrios.html, estado.html y metodologia.html.
+# El inglés, de en.html (/en) y de en/*.html (/en/barrios, /en/estado y /en/metodologia).
 [build]
   command = "npm ci && npm test && npm run build"
   publish = "dist"
 
 [build.environment]
   NODE_VERSION = "22.20.0"
+
+# `en/` también es un directorio: se dice qué fichero es /en.
+[[redirects]]
+  from = "/en"
+  to = "/en.html"
+  status = 200
+
+# Un fichero que exista manda sobre esta regla: solo llega aquí lo que no existe.
+[[redirects]]
+  from = "/en/*"
+  to = "/en/404.html"
+  status = 404
 
 [[headers]]
   for = "/*"

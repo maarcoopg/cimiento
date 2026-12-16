@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- comun -->
+    <title>Collación: Seville’s tourist rental homes, day by day</title>
+    <meta name="description" content="An open data pipeline that saves Seville’s register of tourist rental homes every day and publishes how it changes by neighbourhood and month." />
+    <meta property="og:title" content="Collación: Seville’s tourist rental homes, day by day" />
+    <meta property="og:description" content="An open data pipeline that saves Seville’s register of tourist rental homes every day and publishes how it changes by neighbourhood and month." />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_GB" />
+    <script type="module" src="/src/paginas/inicio.ts"></script>
+  </head>
+  <body>
+    <!-- cabecera -->
+    <main id="contenido">
+      <section class="portada" aria-labelledby="titulo">
+        <div class="portada-texto">
+          <h1 id="titulo">Seville’s tourist rental homes, tracked day by day</h1>
+          <p class="entrada">
+            The official register shows what is there today and does not keep what was there yesterday. Collación copies it
+            every day and, by comparing the copies, builds that history.
+          </p>
+          <p class="entrada">A <i lang="es">collación</i> is the old name for each neighbourhood of Seville, gathered around its parish church.</p>
+          <p class="acciones">
+            <a class="boton principal" href="/en/barrios">See the neighbourhoods</a>
+            <a class="boton" href="https://github.com/maarcoopg/collacion">See the code</a>
+          </p>
+        </div>
+        <div class="cifra" id="cifra" aria-live="polite"><p class="cargando">Loading the latest figure…</p></div>
+        <ol class="capas" aria-label="The four layers the data passes through, from the source to what is published">
+          <li class="capa fuente"><strong>Source</strong><span>The public register of the Junta de Andalucía, the regional government: only today’s state.</span></li>
+          <li class="capa bronce"><strong>Bronze</strong><span>A daily copy, checked and never touched again.</span></li>
+          <li class="capa plata"><strong>Silver</strong><span>The copies, compared with each other.</span></li>
+          <li class="capa oro"><strong>Gold</strong><span>Totals by neighbourhood and month.</span></li>
+        </ol>
+      </section>
+
+      <section class="seccion viaje" aria-labelledby="viaje">
+        <div class="viaje-titulo">
+          <h2 id="viaje">How the data travels</h2>
+          <p class="entradilla">
+            Each layer rests on the one before. If there is an error in one of the upper layers, it is torn down and rebuilt
+            from the copies.
+          </p>
+        </div>
+        <ol class="etapas">
+          <li class="etapa fuente">
+            <div class="material">
+              <h3>Source</h3>
+              <p>JSON, about 333 MB a day</p>
+            </div>
+            <div class="que-hace">
+              <p>
+                The Andalusian Tourism Register (OpenRTA) publishes a file with all the tourist accommodation in the region:
+                179,273 entries on 14 December 2026. It includes no history and gives no notice of what has changed, so it
+                has to be downloaded in full every day.
+              </p>
+              <p class="garantia">Names, addresses, phone numbers and cadastral references are discarded on arrival.</p>
+            </div>
+          </li>
+          <li class="etapa bronce">
+            <div class="material">
+              <h3>Bronze</h3>
+              <p>Python, data contract and Parquet</p>
+            </div>
+            <div class="que-hace">
+              <p>
+                The day’s copy is checked against a data contract: columns, types, unique keys and expected number of rows.
+                If it complies, it is archived in Parquet with its hash and never modified again.
+              </p>
+              <p class="garantia">If an incomplete file arrives, it goes into quarantine. It does not create false removals.</p>
+            </div>
+          </li>
+          <li class="etapa plata">
+            <div class="material">
+              <h3>Silver</h3>
+              <p>dbt and DuckDB</p>
+            </div>
+            <div class="que-hace">
+              <p>
+                dbt and DuckDB compare the copies and record what appears, what changes and what is no longer seen, with the
+                dates of each version (SCD2 model). Each home is linked to its neighbourhood without carrying its
+                coordinates along.
+              </p>
+              <p class="garantia">A day without a copy is left as unknown: it counts neither as presence nor as absence.</p>
+            </div>
+          </li>
+          <li class="etapa oro">
+            <div class="material">
+              <h3>Gold</h3>
+              <p>dbt, statistical suppression and JSON</p>
+            </div>
+            <div class="que-hace">
+              <p>
+                Only totals by neighbourhood and month come out, in three JSON files that this website reads when it opens.
+                Each edition is published once the month has closed; the first, the launch edition, is provisional.
+              </p>
+              <p class="garantia">
+                Groups of fewer than 5 homes are hidden. A program tries to work them out and, if it succeeds, nothing is
+                published.
+              </p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <section class="seccion dos">
+        <div>
+          <h2>Is it still running?</h2>
+          <div id="frescura" aria-live="polite"><p class="cargando">Checking the latest capture…</p></div>
+          <p><a href="/en/estado">Capture calendar and quality checks</a></p>
+        </div>
+        <div>
+          <h2>For anyone reviewing the code</h2>
+          <p>
+            Python, DuckDB, dbt, Parquet, GitHub Actions and Docker. Every decision is written down with its reason and with
+            what it does not guarantee. The repository documentation is in Spanish.
+          </p>
+          <ul class="enlaces">
+            <li><a href="https://github.com/maarcoopg/collacion/blob/main/docs/decisiones.md" hreflang="es">Architecture decisions</a></li>
+            <li><a href="https://github.com/maarcoopg/collacion/blob/main/contracts/openrta.yml" hreflang="es">Source data contract</a></li>
+            <li><a href="https://github.com/maarcoopg/collacion/tree/main/dbt/models">dbt models</a></li>
+            <li><a href="https://github.com/maarcoopg/collacion/tree/main/tests">Tests, including adversarial ones</a></li>
+          </ul>
+        </div>
+      </section>
+    </main>
+    <!-- pie -->
+  </body>
+</html>

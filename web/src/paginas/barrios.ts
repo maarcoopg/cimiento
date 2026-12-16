@@ -4,6 +4,7 @@ import { cargarOro } from '../datos.ts';
 import { alAncho, h, hueco, s } from '../dom.ts';
 import { fechaLarga, mesLargo, nombreBarrio, numero, plano } from '../formato.ts';
 import { porMes, serieLarga, tramaOculta } from '../graficos.ts';
+import { t } from '../i18n/index.ts';
 import mapa from '../mapa/barrios.json';
 
 rotuloEjemplo();
@@ -29,12 +30,12 @@ function celdaDe(m: MesBarrios, id: string, campo: 'viviendas' | 'plazas'): Celd
 const tramo = (v: number) => CORTES.findLastIndex((c) => v >= c);
 const clase = (c: Celda) => (c.estado === 'publicado' ? `tramo-${tramo(c.valor)}` : `es-${c.estado}`);
 const enFrase = (c: Celda) =>
-  c.estado === 'publicado' ? `${numero(c.valor)} viviendas` : c.estado === 'suprimido' ? 'valor oculto' : 'sin dato';
+  c.estado === 'publicado' ? t.grafico.viviendas(numero(c.valor)) : c.estado === 'suprimido' ? t.barrios.valorOculto : t.barrios.sinDato;
 
 function explorador(datos: Barrios, inicial: string): HTMLElement {
   const filas: Fila[] = datos.barrios.map((b: Barrio) => {
-    const nombre = b.id === 'sin-barrio' ? 'Sin barrio asignado' : nombreBarrio(b.nombre);
-    const distrito = b.distrito ?? 'Sin coordenada útil';
+    const nombre = b.id === 'sin-barrio' ? t.barrios.sinBarrio : nombreBarrio(b.nombre);
+    const distrito = b.distrito ?? t.barrios.sinCoordenada;
     return { id: b.id, nombre, distrito, buscable: plano(`${nombre} ${distrito}`) };
   });
   const porId = new Map(filas.map((f) => [f.id, f]));
@@ -54,13 +55,13 @@ function explorador(datos: Barrios, inicial: string): HTMLElement {
   const contorno = s('path', { class: 'contorno', d: '' });
   const svg = s(
     'svg',
-    { viewBox: `-4 -4 ${mapa.ancho + 8} ${mapa.alto + 8}`, role: 'img', 'aria-label': 'Mapa de barrios de Sevilla coloreado por número de viviendas turísticas. Los mismos valores están en la tabla.' },
+    { viewBox: `-4 -4 ${mapa.ancho + 8} ${mapa.alto + 8}`, role: 'img', 'aria-label': t.barrios.mapa },
     s('defs', {}, trama),
     ...piezas.values(),
     contorno,
   );
   // En la ciudad entera el centro queda diminuto, y es donde están los barrios más pequeños.
-  const vistas = (['Toda la ciudad', 'Centro y Triana'] as const).map((texto, i) =>
+  const vistas = [t.barrios.todaLaCiudad, t.barrios.centro].map((texto, i) =>
     h('button', { type: 'button', 'aria-pressed': String(i === 0), click: () => encuadrar(i) }, texto),
   );
   const entera = svg.getAttribute('viewBox') as string;
@@ -89,11 +90,11 @@ function explorador(datos: Barrios, inicial: string): HTMLElement {
   const leer = (id: string | null) => {
     contorno.setAttribute('d', (id && trazados[id]) || '');
     const f = id && porId.get(id);
-    if (!f) return pistas.replaceChildren('Elige un barrio en el mapa o en la tabla.');
+    if (!f) return pistas.replaceChildren(t.barrios.elige);
     pistas.replaceChildren(
       h('strong', {}, f.nombre),
       `: ${enFrase(celdaDe(mes, f.id, 'viviendas'))}. `,
-      h('button', { type: 'button', class: 'enlace', click: () => irAFila(f.id) }, 'Ver en la tabla'),
+      h('button', { type: 'button', class: 'enlace', click: () => irAFila(f.id) }, t.barrios.verEnTabla),
     );
   };
   const idDe = (e: Event) => (e.target as Element).getAttribute?.('data-id') ?? null;
@@ -108,10 +109,10 @@ function explorador(datos: Barrios, inicial: string): HTMLElement {
     { class: 'leyenda' },
     ...CORTES.map((c, i) => {
       const sig = CORTES[i + 1];
-      return h('li', {}, h('span', { class: `muestra tramo-${i}` }), sig ? `${c} a ${sig - 1}` : `${c} o más`);
+      return h('li', {}, h('span', { class: `muestra tramo-${i}` }), sig ? t.barrios.tramo(c, sig - 1) : t.barrios.tramoFinal(c));
     }),
-    h('li', {}, h('span', { class: 'muestra es-suprimido' }), 'Oculto'),
-    h('li', {}, h('span', { class: 'muestra es-sin_dato' }), 'Sin dato'),
+    h('li', {}, h('span', { class: 'muestra es-suprimido' }), t.sinValor.suprimido.nombre),
+    h('li', {}, h('span', { class: 'muestra es-sin_dato' }), t.sinValor.sin_dato.nombre),
   );
 
   // ---- tabla
@@ -119,7 +120,7 @@ function explorador(datos: Barrios, inicial: string): HTMLElement {
   const recuento = h('p', { class: 'recuento', role: 'status' });
   const mas = h('button', { type: 'button', class: 'boton', click: () => ((todas = !todas), pintarTabla()) });
   const cabeceras = (['nombre', 'viviendas', 'plazas'] as const).map((campo) => {
-    const texto = { nombre: 'Barrio', viviendas: 'Viviendas', plazas: 'Plazas' }[campo];
+    const texto = t.barrios.columnas[campo];
     const th = h(
       'th',
       { scope: 'col', class: campo === 'nombre' ? null : 'num' },
@@ -147,9 +148,9 @@ function explorador(datos: Barrios, inicial: string): HTMLElement {
       h(
         'td',
         { colspan: 3 },
-        h('p', {}, `${f.nombre}: viviendas en la última copia de cada mes`),
+        h('p', {}, t.barrios.detalle(f.nombre)),
         porMes(serie, { alto: 160 }),
-        datos.meses.length < 6 && h('p', { class: 'nota' }, 'Hay muy pocos meses para hablar de una evolución.'),
+        datos.meses.length < 6 && h('p', { class: 'nota' }, t.barrios.pocosMeses),
       ),
     );
   }
@@ -212,10 +213,10 @@ function explorador(datos: Barrios, inicial: string): HTMLElement {
       }),
     );
     recuento.textContent = !ordenadas.length
-      ? 'Ningún barrio ni distrito coincide con la búsqueda.'
-      : `${visibles.length === ordenadas.length ? '' : `${visibles.length} de `}${ordenadas.length} ${ordenadas.length === 1 ? 'resultado' : busca ? 'resultados' : 'filas'}`;
+      ? t.barrios.sinResultados
+      : t.barrios.recuento(visibles.length, ordenadas.length, !!busca);
     mas.hidden = !!busca || ordenadas.length <= PRIMERAS;
-    mas.textContent = todas ? `Ver solo ${PRIMERAS}` : `Ver las ${ordenadas.length} filas`;
+    mas.textContent = todas ? t.barrios.verSolo(PRIMERAS) : t.barrios.verTodas(ordenadas.length);
   }
 
   const buscador = h('input', {
@@ -251,7 +252,7 @@ function explorador(datos: Barrios, inicial: string): HTMLElement {
     h(
       'label',
       { class: 'campo' },
-      'Mes',
+      t.barrios.mes,
       h(
         'select',
         {
@@ -261,7 +262,7 @@ function explorador(datos: Barrios, inicial: string): HTMLElement {
           },
         },
         ...[...datos.meses].reverse().map((m) =>
-          h('option', { value: m.mes, selected: m === mes }, mesLargo(m.mes), m.estado === 'sin_dato' ? ' (sin dato)' : m.provisional ? ' (provisional)' : ''),
+          h('option', { value: m.mes, selected: m === mes }, mesLargo(m.mes), m.estado === 'sin_dato' ? t.barrios.mesSinDato : m.provisional ? t.provisional : ''),
         ),
       ),
     );
@@ -269,16 +270,16 @@ function explorador(datos: Barrios, inicial: string): HTMLElement {
   const caja = h(
     'div',
     { class: 'explorador' },
-    h('div', { class: 'mapa' }, h('div', { class: 'vistas', role: 'group', 'aria-label': 'Encuadre del mapa' }, ...vistas), svg, pistas, leyenda),
+    h('div', { class: 'mapa' }, h('div', { class: 'vistas', role: 'group', 'aria-label': t.barrios.encuadre }, ...vistas), svg, pistas, leyenda),
     h(
       'div',
       { class: 'tabla' },
-      h('div', { class: 'controles' }, h('label', { class: 'campo crece', for: 'buscar' }, 'Buscar barrio o distrito', buscador), selector),
+      h('div', { class: 'controles' }, h('label', { class: 'campo crece', for: 'buscar' }, t.barrios.buscar, buscador), selector),
       recuento,
       h(
         'table',
         { class: 'datos' },
-        h('caption', { class: 'solo-lectores' }, 'Viviendas y plazas turísticas por barrio. Cada nombre abre sus valores por mes.'),
+        h('caption', { class: 'solo-lectores' }, t.barrios.tabla),
         h('thead', {}, h('tr', {}, ...cabeceras.map((c) => c.th))),
         cuerpo,
       ),
@@ -286,8 +287,8 @@ function explorador(datos: Barrios, inicial: string): HTMLElement {
       h(
         'p',
         { class: 'nota' },
-        'Los valores ocultos son menores de 5, incluido el cero, o protegen a otro que lo es. ',
-        h('a', { href: '/metodologia#valores-ocultos' }, 'Por qué se ocultan'),
+        t.barrios.notaOcultos,
+        h('a', { href: `${t.base}/metodologia#valores-ocultos` }, t.barrios.porQueOcultos),
       ),
     ),
   );
@@ -300,12 +301,12 @@ function observada({ meses }: Ciudad): HTMLElement {
   const datos = meses.map((m) => ({ mes: m.mes, celda: m.viviendas, provisional: m.provisional }));
   const conDato = meses.filter((m) => m.estado === 'con_dato').length;
   const columnas = [
-    ['Viviendas', 'viviendas', ''],
-    ['Plazas', 'plazas', ''],
-    ['Con barrio', 'pct_con_barrio', ' %'],
-    ['Altas observadas', 'altas_observadas', ''],
-    ['Bajas inferidas', 'bajas_inferidas', ''],
-    ['Ausencias sin confirmar', 'ausentes_provisionales', ''],
+    ['viviendas', ''],
+    ['plazas', ''],
+    ['pct_con_barrio', t.ciudad.porCiento],
+    ['altas_observadas', ''],
+    ['bajas_inferidas', ''],
+    ['ausentes_provisionales', ''],
   ] as const;
   return h(
     'div',
@@ -314,34 +315,34 @@ function observada({ meses }: Ciudad): HTMLElement {
       h(
         'p',
         { class: 'aviso' },
-        h('strong', {}, conDato === 1 ? 'Solo hay un mes observado. ' : `Solo hay ${conDato} meses observados. `),
-        'Es pronto para hablar de tendencias. Los huecos del gráfico son los meses que faltan por llegar o sin dato.',
+        h('strong', {}, t.ciudad.pocosMeses(conDato)),
+        t.ciudad.pronto,
       ),
-    h('h3', {}, 'Viviendas en la última copia de cada mes'),
+    h('h3', {}, t.ciudad.grafico),
     porMes(datos),
     h(
       'ul',
       { class: 'leyenda' },
-      h('li', {}, h('span', { class: 'muestra barra-llena' }), 'Mes cerrado'),
-      h('li', {}, h('span', { class: 'muestra barra-hueca' }), 'Provisional'),
-      h('li', {}, h('span', { class: 'muestra es-suprimido' }), 'Oculto'),
-      h('li', {}, h('span', { class: 'muestra es-sin_dato' }), 'Sin dato'),
+      h('li', {}, h('span', { class: 'muestra barra-llena' }), t.ciudad.mesCerrado),
+      h('li', {}, h('span', { class: 'muestra barra-hueca' }), t.ciudad.provisional),
+      h('li', {}, h('span', { class: 'muestra es-suprimido' }), t.sinValor.suprimido.nombre),
+      h('li', {}, h('span', { class: 'muestra es-sin_dato' }), t.sinValor.sin_dato.nombre),
     ),
-    h('h3', {}, 'Movimientos'),
+    h('h3', {}, t.ciudad.movimientos),
     h(
       'p',
       {},
-      'Una baja inferida es una vivienda que falta en tres observaciones seguidas. No es una baja comunicada por el registro. ',
-      h('a', { href: '/metodologia#baja-inferida' }, 'Cómo se infiere'),
+      t.ciudad.queEsBaja,
+      h('a', { href: `${t.base}/metodologia#baja-inferida` }, t.ciudad.comoSeInfiere),
     ),
-    h('p', { class: 'pista' }, 'La tabla sigue hacia la derecha: deslízala para ver altas y bajas.'),
+    h('p', { class: 'pista' }, t.ciudad.desliza),
     h(
       'div',
-      { class: 'desplaza', tabindex: 0, role: 'region', 'aria-label': 'Tabla de la ciudad por mes' },
+      { class: 'desplaza', tabindex: 0, role: 'region', 'aria-label': t.ciudad.tabla },
       h(
         'table',
         { class: 'datos ancha' },
-        h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Mes'), ...columnas.map(([t]) => h('th', { scope: 'col', class: 'num' }, t)))),
+        h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, t.ciudad.mes), ...columnas.map(([campo]) => h('th', { scope: 'col', class: 'num' }, t.ciudad.columnas[campo])))),
         h(
           'tbody',
           {},
@@ -357,15 +358,15 @@ function observada({ meses }: Ciudad): HTMLElement {
                   'span',
                   { class: 'distrito' },
                   [
-                    `${m.dias_observados} ${m.dias_observados === 1 ? 'día observado' : 'días observados'}`,
-                    m.provisional && 'provisional',
-                    m.parcial && 'mes parcial',
+                    t.ciudad.diasObservados(m.dias_observados),
+                    m.provisional && t.ciudad.mesProvisional,
+                    m.parcial && t.ciudad.mesParcial,
                   ]
                     .filter(Boolean)
                     .join(', '),
                 ),
               ),
-              ...columnas.map(([, campo, sufijo]) => h('td', { class: 'num' }, valor(m[campo], sufijo))),
+              ...columnas.map(([campo, sufijo]) => h('td', { class: 'num' }, valor(m[campo], sufijo))),
             ),
           ),
         ),
@@ -374,14 +375,14 @@ function observada({ meses }: Ciudad): HTMLElement {
     h(
       'p',
       { class: 'nota' },
-      '«No aplica»: con las copias que hay, ese movimiento todavía no puede existir. «Oculto»: es menor de 5 o protege a otro valor.',
+      t.ciudad.nota,
     ),
   );
 }
 
 function registral({ inscripciones }: Ciudad): HTMLElement {
   const { meses, fecha_observacion } = inscripciones;
-  if (!meses.length) return h('p', {}, 'Esta edición no incluye la serie de inscripciones.');
+  if (!meses.length) return h('p', {}, t.registral.sinSerie);
   const anos = new Map<string, Map<string, Celda>>();
   for (const { mes, celda } of meses) {
     const a = mes.slice(0, 4);
@@ -393,25 +394,25 @@ function registral({ inscripciones }: Ciudad): HTMLElement {
   return h(
     'div',
     {},
-    h('h3', {}, 'Viviendas inscritas el ' + fechaLarga(fecha_observacion) + ', según su mes de inscripción'),
+    h('h3', {}, t.registral.titulo(fechaLarga(fecha_observacion))),
     serieLarga(meses),
     h(
       'ul',
       { class: 'leyenda' },
-      h('li', {}, h('span', { class: 'muestra barra-registral' }), 'Inscripciones de ese mes que siguen en el registro'),
-      h('li', {}, h('span', { class: 'muestra es-suprimido' }), 'Oculto (puede ser cero)'),
+      h('li', {}, h('span', { class: 'muestra barra-registral' }), t.registral.siguen),
+      h('li', {}, h('span', { class: 'muestra es-suprimido' }), t.registral.oculto),
     ),
     h(
       'details',
       {},
-      h('summary', {}, 'Ver los valores en una tabla'),
+      h('summary', {}, t.registral.verTabla),
       h(
         'div',
-        { class: 'desplaza', tabindex: 0, role: 'region', 'aria-label': 'Tabla de inscripciones por año y mes' },
+        { class: 'desplaza', tabindex: 0, role: 'region', 'aria-label': t.registral.tabla },
         h(
           'table',
           { class: 'datos ancha' },
-          h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Año'), ...doce.map((m) => h('th', { scope: 'col', class: 'num' }, h('abbr', { title: inicial(m) }, inicial(m).slice(0, 3)))))),
+          h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, t.registral.ano), ...doce.map((m) => h('th', { scope: 'col', class: 'num' }, h('abbr', { title: inicial(m) }, inicial(m).slice(0, 3)))))),
           h(
             'tbody',
             {},
@@ -422,7 +423,7 @@ function registral({ inscripciones }: Ciudad): HTMLElement {
                 h('th', { scope: 'row' }, a),
                 ...doce.map((m) => {
                   const c = porMesDelAno.get(m);
-                  return h('td', { class: 'num' }, c ? valor(c) : h('span', { class: 'solo-lectores' }, 'fuera de la serie'));
+                  return h('td', { class: 'num' }, c ? valor(c) : h('span', { class: 'solo-lectores' }, t.registral.fuera));
                 }),
               ),
             ),
@@ -437,14 +438,14 @@ cargarOro()
   .then(({ ciudad, barrios }) => {
     const ultimo = barrios.meses.findLast((m) => m.estado === 'con_dato');
     const contexto = hueco('contexto');
-    if (!ultimo?.fecha_observacion) contexto.textContent = 'La edición publicada todavía no tiene ninguna observación válida.';
+    if (!ultimo?.fecha_observacion) contexto.textContent = t.barrios.sinObservacion;
     else {
       contexto.replaceChildren(
-        `Edición de ${mesLargo(ultimo.mes)}, con la copia del ${fechaLarga(ultimo.fecha_observacion)}.`,
+        t.barrios.edicion(mesLargo(ultimo.mes), fechaLarga(ultimo.fecha_observacion)),
         ultimo.provisional && ultimo.parcial
-          ? ' Es provisional: el mes sigue abierto y la historia acaba de empezar.'
+          ? t.barrios.provisionalInicio
           : ultimo.provisional
-            ? ' Es provisional: el mes sigue abierto.'
+            ? t.barrios.provisionalAbierto
             : '',
       );
     }
@@ -456,6 +457,6 @@ cargarOro()
     hueco('seccion-registral').hidden = false;
   })
   .catch((e: unknown) => {
-    hueco('contexto').textContent = 'Ahora mismo no se puede mostrar ninguna cifra.';
+    hueco('contexto').textContent = t.barrios.sinCifras;
     hueco('barrios').replaceChildren(avisoError(e));
   });

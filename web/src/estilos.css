@@ -201,6 +201,40 @@ select {
 .cabecera nav a[aria-current] {
   box-shadow: inset 0 -4px 0 var(--oro);
 }
+.cabecera .idioma {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  border: 2px solid var(--anil);
+  border-radius: 3px;
+  font-weight: 650;
+  font-size: 0.95rem;
+  text-decoration: none;
+  transition: background-color 0.15s;
+}
+.cabecera .idioma:hover {
+  background: var(--anil);
+  color: #fff;
+}
+/* El idioma se queda en la esquina: en estrecho, el menú baja a su propia línea. */
+@media (min-width: 44rem) {
+  .cabecera nav {
+    margin-left: auto;
+  }
+}
+@media (max-width: 43.99rem) {
+  .cabecera nav {
+    order: 1;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+  }
+  /* «Neighbourhoods» es largo: así el menú cabe en una línea desde 360 px. */
+  .cabecera:lang(en) nav {
+    justify-content: space-between;
+    gap: 0 0.7rem;
+  }
+}
 .pie {
   margin-top: clamp(4rem, 9vw, 7rem);
   background: var(--anil);

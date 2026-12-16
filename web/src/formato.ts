@@ -1,9 +1,10 @@
 /** Textos de fechas, números y frescura. Sin acceso al documento, para poder probarlo. */
 
-const numeros = new Intl.NumberFormat('es-ES', { useGrouping: 'always' as never, maximumFractionDigits: 1 });
+import { t } from './i18n/index.ts';
+const numeros = new Intl.NumberFormat(t.local, { useGrouping: 'always' as never, maximumFractionDigits: 1 });
 export const numero = (n: number): string => numeros.format(n);
 
-const utc = (opciones: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('es-ES', { timeZone: 'UTC', ...opciones });
+const utc = (opciones: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(t.local, { timeZone: 'UTC', ...opciones });
 const largo = utc({ day: 'numeric', month: 'long', year: 'numeric' });
 const mesLargoF = utc({ month: 'long', year: 'numeric' });
 const mesCortoF = utc({ month: 'short' });
@@ -13,7 +14,7 @@ export const mesLargo = (m: string): string => mesLargoF.format(new Date(`${m}-0
 export const mesCorto = (m: string): string => mesCortoF.format(new Date(`${m}-01T00:00:00Z`)).replace('.', '').slice(0, 3);
 
 export const instanteLocal = (d: Date): string =>
-  new Intl.DateTimeFormat('es-ES', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Madrid' }).format(d);
+  new Intl.DateTimeFormat(t.local, { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Madrid' }).format(d);
 
 /** Fecha de hoy en Sevilla, como AAAA-MM-DD. */
 export const hoyEnSevilla = (ahora: Date): string =>
@@ -38,19 +39,15 @@ export interface Frescura {
   texto: string;
 }
 
-export function frescura(exito: Date | null, ahora: Date): Frescura {
-  if (!exito) return { horas: null, viejo: true, texto: 'Sin ninguna captura correcta todavía' };
+export function frescura(exito: Date | null, ahora: Date, textos = t.frescura): Frescura {
+  if (!exito) return { horas: null, viejo: true, texto: textos.ninguna };
   const horas = (ahora.getTime() - exito.getTime()) / 3_600_000;
   // Más de una hora «en el futuro» solo puede ser un reloj mal puesto, aquí o allí: no se presume de frescura.
-  if (horas < -1) return { horas: null, viejo: true, texto: 'No se puede calcular: la hora de este equipo y la de los datos no concuerdan' };
+  if (horas < -1) return { horas: null, viejo: true, texto: textos.reloj };
   const enteras = Math.max(0, Math.floor(horas));
-  const cuanto =
-    enteras < 1
-      ? 'menos de una hora'
-      : enteras < 72
-        ? `${enteras} ${enteras === 1 ? 'hora' : 'horas'}`
-        : `${Math.floor(enteras / 24)} días`;
-  return { horas, viejo: horas > HORAS_AVISO, texto: `Datos de hace ${cuanto}` };
+  const texto =
+    enteras < 1 ? textos.menosDeUnaHora : enteras < 72 ? textos.horas(enteras) : textos.dias(Math.floor(enteras / 24));
+  return { horas, viejo: horas > HORAS_AVISO, texto };
 }
 
 const MENORES = new Set(['de', 'del', 'la', 'las', 'los', 'el', 'y', 'en']);
